@@ -16,7 +16,6 @@ Rectangle {
     property string clipboardId: clipboardItem ? clipboardItem.id : ""
     property string mime: clipboardItem ? clipboardItem.mime : ""
     property string preview: clipboardItem ? clipboardItem.preview : ""
-    property string pinnedImageDataUrl: ""  // For pinned images - data URL
 
     // Content type detection
     readonly property bool isImage: clipboardItem && clipboardItem.isImage
@@ -28,14 +27,8 @@ Rectangle {
     }
     readonly property bool isLink: !isImage && !isColor && preview && /^https?:\/\//.test(preview.trim())
     readonly property bool isCode: !isImage && !isColor && !isLink && preview && (preview.includes("function") || preview.includes("import ") || preview.includes("const ") || preview.includes("let ") || preview.includes("var ") || preview.includes("class ") || preview.includes("def ") || preview.includes("return ") || /^[\{\[\(<]/.test(preview.trim()))
-    readonly property bool isEmoji: {
-        if (isImage || isColor || isLink || isCode || !preview)
-            return false;
-        const trimmed = preview.trim();
-        return trimmed.length <= 4 && trimmed.charCodeAt(0) > 255;
-    }
-    readonly property bool isFile: !isImage && !isColor && !isLink && !isCode && !isEmoji && preview && /^(\/|~|file:\/\/)/.test(preview.trim())
-    readonly property bool isText: !isImage && !isColor && !isLink && !isCode && !isEmoji && !isFile
+    readonly property bool isFile: !isImage && !isColor && !isLink && !isCode && preview && /^(\/|~|file:\/\/)/.test(preview.trim())
+    readonly property bool isText: !isImage && !isColor && !isLink && !isCode && !isFile
     readonly property string displayText: {
         const decodeEnabled = pluginApi?.pluginSettings?.enableFullTextDecode ?? false;
         if (!decodeEnabled)
@@ -61,8 +54,8 @@ Rectangle {
         return trimmed;
     }
 
-    readonly property string typeLabel: isImage ? "Image" : isColor ? "Color" : isLink ? "Link" : isCode ? "Code" : isEmoji ? "Emoji" : isFile ? "File" : "Text"
-    readonly property string typeIcon: isImage ? "image" : isColor ? "palette" : isLink ? "link" : isCode ? "code" : isEmoji ? "sentiment_satisfied" : isFile ? "description" : "format_align_left"
+    readonly property string typeLabel: isImage ? "Image" : isColor ? "Color" : isLink ? "Link" : isCode ? "Code" : isFile ? "File" : "Text"
+    readonly property string typeIcon: isImage ? "image" : isColor ? "palette" : isLink ? "link" : isCode ? "code" : isFile ? "description" : "format_align_left"
 
     function paletteForType() {
         switch (typeLabel) {
@@ -96,12 +89,6 @@ Rectangle {
                 fg: Theme.surfaceText,
                 sep: Theme.outline
             };
-        case "Emoji":
-            return {
-                bg: Theme.surfaceVariant,
-                fg: Theme.surfaceText,
-                sep: Theme.outline
-            };
         default:
             return {
                 bg: Theme.surfaceVariant,
@@ -117,12 +104,8 @@ Rectangle {
 
     signal clicked
     signal deleteClicked
-    signal addToTodoClicked
-    signal pinClicked
     signal rightClicked
     property bool selected: false
-    property bool enableTodoIntegration: false
-    property bool isPinned: false
     property bool expandToContent: false
     property int maxExpandedHeight: 420
 
@@ -211,29 +194,6 @@ Rectangle {
 
                 Item {
                     Layout.fillWidth: true
-                }
-
-                DankActionButton {
-                    id: todoButton
-                    visible: root.enableTodoIntegration && !root.isImage
-                    iconName: "playlist_add_check"
-                    iconColor: root.accentFgColor
-                    backgroundColor: "transparent"
-                    tooltipText: "Add to ToDo"
-                    onClicked: {
-                        if (root.preview) {
-                            root.pluginApi?.mainInstance?.addTodoWithText(root.preview.substring(0, 200), 0);
-                        }
-                    }
-                }
-
-                DankActionButton {
-                    visible: !root.isPinned && (pluginApi?.pluginSettings?.pincardsEnabled ?? true)
-                    iconName: "push_pin"
-                    iconColor: root.accentFgColor
-                    backgroundColor: "transparent"
-                    tooltipText: "Pin"
-                    onClicked: root.pinClicked()
                 }
 
                 DankActionButton {
@@ -362,9 +322,6 @@ Rectangle {
                     anchors.fill: parent
                     fillMode: Image.PreserveAspectFit
                     source: {
-                        if (root.pinnedImageDataUrl) {
-                            return root.pinnedImageDataUrl;
-                        }
                         if (root.isImage && root.pluginApi?.mainInstance) {
                             const revision = root.pluginApi.mainInstance.imageCacheRevision;
                             const cache = root.pluginApi.mainInstance.imageCache;
@@ -375,7 +332,7 @@ Rectangle {
                 }
 
                 Component.onCompleted: {
-                    if (!root.pinnedImageDataUrl && root.isImage && root.clipboardId && root.pluginApi?.mainInstance) {
+                    if (root.isImage && root.clipboardId && root.pluginApi?.mainInstance) {
                         root.pluginApi.mainInstance.decodeToDataUrl(root.clipboardId, root.mime, null);
                     }
                 }

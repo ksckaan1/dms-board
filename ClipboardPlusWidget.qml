@@ -12,18 +12,7 @@ PluginComponent {
     layerNamespacePlugin: "clipboardPlus"
     pluginId: "clipboardPlus"
 
-    property bool pincardsEnabled: pluginData.pincardsEnabled !== undefined ? pluginData.pincardsEnabled : true
     property bool notecardsEnabled: pluginData.notecardsEnabled !== undefined ? pluginData.notecardsEnabled : true
-    property bool todoEnabled: pluginData.todoEnabled !== undefined ? pluginData.todoEnabled : true
-    property bool emojiUnicodeEnabled: pluginData.emojiUnicodeEnabled !== undefined ? pluginData.emojiUnicodeEnabled : true
-    property bool emojiShowInPanel: pluginData.emojiShowInPanel !== undefined ? pluginData.emojiShowInPanel : true
-    property bool emojiStandaloneLayoutOnIpc: pluginData.emojiStandaloneLayoutOnIpc !== undefined ? pluginData.emojiStandaloneLayoutOnIpc : false
-    property bool emojiTrapTabNavigationOnIpc: pluginData.emojiTrapTabNavigationOnIpc !== undefined ? pluginData.emojiTrapTabNavigationOnIpc : true
-    property int emojiPopupWidth: pluginData.emojiPopupWidth !== undefined ? pluginData.emojiPopupWidth : 420
-    property int emojiPopupHeight: pluginData.emojiPopupHeight !== undefined ? pluginData.emojiPopupHeight : 520
-    property bool emojiHideRecentsWhileSearching: pluginData.emojiHideRecentsWhileSearching !== undefined ? pluginData.emojiHideRecentsWhileSearching : false
-    property int emojiTileSize: pluginData.emojiTileSize !== undefined ? pluginData.emojiTileSize : 38
-    property int emojiTileGap: pluginData.emojiTileGap !== undefined ? pluginData.emojiTileGap : Theme.spacingXS
     property bool showCloseButton: pluginData.showCloseButton !== undefined ? pluginData.showCloseButton : true
     property bool fullscreenMode: pluginData.fullscreenMode !== undefined ? pluginData.fullscreenMode : true
     property int panelWidth: pluginData.panelWidth !== undefined ? pluginData.panelWidth : 1450
@@ -45,12 +34,8 @@ PluginComponent {
     property int autoPasteDelay: pluginData.autoPasteDelay !== undefined ? pluginData.autoPasteDelay : 300
     property int panelDimOpacity: pluginData.panelDimOpacity !== undefined ? pluginData.panelDimOpacity : 35
     property bool closeOnOutsideClick: pluginData.closeOnOutsideClick !== undefined ? pluginData.closeOnOutsideClick : true
-    property int maxPinnedTextMb: pluginData.maxPinnedTextMb !== undefined ? pluginData.maxPinnedTextMb : 1
-    property int maxPinnedImageMb: pluginData.maxPinnedImageMb !== undefined ? pluginData.maxPinnedImageMb : 5
-    property int panelOpacityPinned: pluginData.panelOpacityPinned !== undefined ? pluginData.panelOpacityPinned : 100
     property int panelOpacityClipboard: pluginData.panelOpacityClipboard !== undefined ? pluginData.panelOpacityClipboard : 100
     property int backgroundOpacity: pluginData.backgroundOpacity !== undefined ? pluginData.backgroundOpacity : panelDimOpacity
-    property bool showPanelSeparator: pluginData.showPanelSeparator !== undefined ? pluginData.showPanelSeparator : true
     property bool enableAnimations: pluginData.enableAnimations !== undefined ? pluginData.enableAnimations : true
     property bool enableTabNavigation: pluginData.enableTabNavigation !== undefined ? pluginData.enableTabNavigation : true
     property bool enableFullTextDecode: pluginData.enableFullTextDecode !== undefined ? pluginData.enableFullTextDecode : false
@@ -79,18 +64,12 @@ PluginComponent {
     function isPanelOpen(screen) {
         const resolved = resolveScreen(screen);
         const key = screenKey(resolved);
-        return (panelByName[key] ? panelByName[key].visible : false) || (emojiPopupByName[key] ? emojiPopupByName[key].visible : false);
+        return panelByName[key] ? panelByName[key].visible : false;
     }
 
-    function setPanelVisible(screen, visible, preserveEmojiLaunch) {
+    function setPanelVisible(screen, visible) {
         const resolved = resolveScreen(screen);
         const key = screenKey(resolved);
-        const keepEmojiLaunch = preserveEmojiLaunch === true;
-        const standaloneEmoji = visible && keepEmojiLaunch && root.emojiStandaloneLayoutOnIpc;
-        if (visible && !keepEmojiLaunch)
-            ClipboardPlusState.mainInstance?.clearEmojiLaunchRequest();
-        if (!visible)
-            ClipboardPlusState.mainInstance?.clearEmojiLaunchRequest();
         if (visible) {
             // Close other panels when opening on a new screen
             for (const name in panelByName) {
@@ -98,26 +77,13 @@ PluginComponent {
                     panelByName[name].setOpen(false);
                 }
             }
-            for (const name in emojiPopupByName) {
-                if (name !== key && emojiPopupByName[name]) {
-                    emojiPopupByName[name].setOpen(false);
-                }
-            }
         }
         const panel = panelByName[key];
-        const emojiPopup = emojiPopupByName[key];
         if (!visible) {
             panel?.setOpen(false);
-            emojiPopup?.setOpen(false);
             return;
         }
-        if (standaloneEmoji) {
-            panel?.setOpen(false);
-            emojiPopup?.setOpen(true);
-        } else {
-            emojiPopup?.setOpen(false);
-            panel?.setOpen(true);
-        }
+        panel?.setOpen(true);
     }
 
     function updateBarVisibility() {
@@ -158,33 +124,22 @@ PluginComponent {
                 callback(screen);
         }
 
-        function openPanel(screen, preserveEmojiLaunch) {
-            root.setPanelVisible(screen, true, preserveEmojiLaunch);
+        function openPanel(screen) {
+            root.setPanelVisible(screen, true);
         }
 
         function closePanel(screen) {
             root.setPanelVisible(screen, false);
         }
 
-        function togglePanel(screen, preserveEmojiLaunch) {
-            root.setPanelVisible(screen, !root.isPanelOpen(screen), preserveEmojiLaunch);
+        function togglePanel(screen) {
+            root.setPanelVisible(screen, !root.isPanelOpen(screen));
         }
     }
 
     QtObject {
         id: settingsProxy
-        property bool pincardsEnabled: root.pincardsEnabled
         property bool notecardsEnabled: root.notecardsEnabled
-        property bool todoEnabled: root.todoEnabled
-        property bool emojiUnicodeEnabled: root.emojiUnicodeEnabled
-        property bool emojiShowInPanel: root.emojiShowInPanel
-        property bool emojiStandaloneLayoutOnIpc: root.emojiStandaloneLayoutOnIpc
-        property bool emojiTrapTabNavigationOnIpc: root.emojiTrapTabNavigationOnIpc
-        property int emojiPopupWidth: root.emojiPopupWidth
-        property int emojiPopupHeight: root.emojiPopupHeight
-        property bool emojiHideRecentsWhileSearching: root.emojiHideRecentsWhileSearching
-        property int emojiTileSize: root.emojiTileSize
-        property int emojiTileGap: root.emojiTileGap
         property bool showCloseButton: root.showCloseButton
         property bool fullscreenMode: root.fullscreenMode
         property int panelWidth: root.panelWidth
@@ -203,12 +158,8 @@ PluginComponent {
         property bool autoPasteOnEnterSelect: root.autoPasteOnEnterSelect
         property bool resetSelectionAfterPasteClose: root.resetSelectionAfterPasteClose
         property int autoPasteDelay: root.autoPasteDelay
-        property int maxPinnedTextMb: root.maxPinnedTextMb
-        property int maxPinnedImageMb: root.maxPinnedImageMb
-        property int panelOpacityPinned: root.panelOpacityPinned
         property int panelOpacityClipboard: root.panelOpacityClipboard
         property int backgroundOpacity: root.backgroundOpacity
-        property bool showPanelSeparator: root.showPanelSeparator
         property bool enableAnimations: root.enableAnimations
         property bool enableTabNavigation: root.enableTabNavigation
         property bool closeOnOutsideClick: root.closeOnOutsideClick
@@ -220,7 +171,6 @@ PluginComponent {
     }
 
     property var panelByName: ({})
-    property var emojiPopupByName: ({})
 
     Main {
         id: main
@@ -229,7 +179,6 @@ PluginComponent {
 
     Component.onCompleted: {
         clipboardPlusApi.mainInstance = main;
-        ClipboardPlusState.mainInstance = main;
         updateBarVisibility();
     }
     onShowBarWidgetChanged: updateBarVisibility()
@@ -349,32 +298,6 @@ PluginComponent {
                 pluginApi: clipboardPlusApi
                 screen: panelWindow.screen
                 panelOpen: panelWindow.open
-            }
-        }
-    }
-
-    Instantiator {
-        model: Quickshell.screens
-
-        delegate: EmojiPopup {
-            id: emojiPopupWindow
-            required property var modelData
-
-            screen: modelData
-            pluginApi: clipboardPlusApi
-
-            Component.onCompleted: {
-                const key = screen?.name || "default";
-                emojiPopupByName[key] = emojiPopupWindow;
-            }
-
-            Component.onDestruction: {
-                const key = screen?.name || "default";
-                if (emojiPopupByName[key] === emojiPopupWindow) {
-                    const copy = Object.assign({}, emojiPopupByName);
-                    delete copy[key];
-                    emojiPopupByName = copy;
-                }
             }
         }
     }

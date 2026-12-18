@@ -445,7 +445,7 @@ Item {
                         width: 320
                         height: parent.height
                         radius: Theme.cornerRadius
-                        color: Theme.withAlpha(Theme.surfaceContainerHigh, Math.max(0.2, Math.min(1.0, (root.pluginApi?.pluginSettings?.panelOpacityPinned ?? 100) / 100)))
+                        color: Theme.withAlpha(Theme.surfaceContainerHigh, Math.max(0.2, Math.min(1.0, (root.pluginApi?.pluginSettings?.panelOpacityClipboard ?? 100) / 100)))
                         border.width: columnItem.isCardDropTarget ? 2 : 1
                         border.color: columnItem.isCardDropTarget ? Theme.primary : Theme.outlineVariant
                         opacity: columnItem.isDraggedColumn ? 0.3 : 1

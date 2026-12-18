@@ -214,7 +214,7 @@ PluginSettings {
     property bool tabOrderInitInProgress: false
 
     function defaultTabOrder() {
-        return ["clipboard", "search", "category", "pinned", "todo", "emoji"];
+        return ["clipboard", "search", "category"];
     }
 
     function labelForTabKey(key) {
@@ -225,12 +225,6 @@ PluginSettings {
             return "Search";
         case "category":
             return "Category";
-        case "pinned":
-            return "Pinned";
-        case "todo":
-            return "Todo";
-        case "emoji":
-            return "Emoji";
         default:
             return key;
         }
@@ -356,7 +350,7 @@ PluginSettings {
                 },
                 {
                     "text": "Clipboard",
-                    "icon": "view_kanban"
+                    "icon": "content_paste"
                 },
                 {
                     "text": "Data",
@@ -529,13 +523,6 @@ PluginSettings {
             }
 
             ToggleSetting {
-                settingKey: "showPanelSeparator"
-                label: "Show Panel Separator"
-                description: "Show the vertical separator between left component (pinned / todo) & note cards"
-                defaultValue: true
-            }
-
-            ToggleSetting {
                 id: hideBackgroundToggle
                 settingKey: "hidePanelBackground"
                 label: "Hide Panel Background"
@@ -631,7 +618,7 @@ PluginSettings {
             ToggleSetting {
                 settingKey: "enableTabNavigation"
                 label: "Enable Tab Navigation"
-                description: "Cycle focus between clipboard, search, categories, pinned, todo, and emoji"
+                description: "Cycle focus between clipboard, search, and categories"
                 defaultValue: true
             }
 
@@ -741,59 +728,6 @@ PluginSettings {
             }
 
             Timer {
-                id: pinnedOpacityDebounce
-                interval: 300
-                repeat: false
-                onTriggered: root.saveValue("panelOpacityPinned", Math.round(pinnedOpacitySlider.value))
-            }
-
-            Column {
-                width: parent.width
-                spacing: 2
-
-                Row {
-                    width: parent.width
-                    height: 24
-                    spacing: Theme.spacingM
-
-                    StyledText {
-                        text: "Pinned/ToDo Panel"
-                        font.pixelSize: Theme.fontSizeSmall
-                        width: 160
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    DankSlider {
-                        id: pinnedOpacitySlider
-                        width: parent.width - 160 - Theme.spacingM - pinnedOpacityValue.width - Theme.spacingM
-                        minimum: 20
-                        maximum: 100
-                        step: 5
-                        showValue: false
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Binding {
-                            target: pinnedOpacitySlider
-                            property: "value"
-                            value: loadValue("panelOpacityPinned", 100)
-                        }
-
-                        onSliderValueChanged: () => {
-                            pinnedOpacityDebounce.restart();
-                        }
-                    }
-
-                    StyledText {
-                        id: pinnedOpacityValue
-                        text: Math.round(pinnedOpacitySlider.value) + "%"
-                        font.pixelSize: Theme.fontSizeSmall
-                        width: 50
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-            }
-
-            Timer {
                 id: clipboardOpacityDebounce
                 interval: 300
                 repeat: false
@@ -870,27 +804,6 @@ PluginSettings {
             }
 
             ToggleSetting {
-                settingKey: "pincardsEnabled"
-                label: "Enable Pin Cards"
-                description: "Show pinned items panel and allow pinning clipboard items"
-                defaultValue: true
-            }
-
-            ToggleSetting {
-                settingKey: "todoEnabled"
-                label: "Enable ToDo"
-                description: "Show the ToDo list in the pinned panel"
-                defaultValue: true
-            }
-
-            ToggleSetting {
-                settingKey: "emojiUnicodeEnabled"
-                label: "Enable Emoji & Unicode"
-                description: "Enable the emoji and unicode selector feature, including the IPC launcher"
-                defaultValue: true
-            }
-
-            ToggleSetting {
                 settingKey: "notecardsEnabled"
                 label: "Enable Note Cards"
                 description: "Show notecards panel for quick notes"
@@ -906,248 +819,6 @@ PluginSettings {
                 maximum: 140
                 unit: "%"
                 leftIcon: "zoom_in"
-            }
-        }
-    }
-
-    StyledRect {
-        visible: root.currentTab === 1
-        width: parent.width
-        height: emojiColumn.implicitHeight + Theme.spacingL * 2
-        radius: Theme.cornerRadius
-        color: Theme.surfaceContainerHigh
-
-        Column {
-            id: emojiColumn
-            anchors.fill: parent
-            anchors.margins: Theme.spacingL
-            spacing: Theme.spacingM
-
-            StyledText {
-                text: "Emoji & Unicode"
-                font.pixelSize: Theme.fontSizeMedium
-                font.weight: Font.Medium
-                color: Theme.surfaceText
-            }
-
-            ToggleSetting {
-                id: emojiStandaloneLayoutToggle
-                settingKey: "emojiStandaloneLayoutOnIpc"
-                label: "Separate Emoji Popout On IPC Call"
-                description: "When opened through the emoji IPC, show a compact emoji-only layout popout instead of using the main panel"
-                defaultValue: true
-            }
-
-            ToggleSetting {
-                settingKey: "emojiShowInPanel"
-                label: "Show Emoji In Main Panel"
-                description: "Embed the emoji selector in the ClipboardPlus side panel. Turn this off if you only want the emoji IPC/popout behavior"
-                defaultValue: true
-            }
-
-            ToggleSetting {
-                settingKey: "emojiTrapTabNavigationOnIpc"
-                label: "Trap Tab Navigation On Emoji IPC Call"
-                description: "When opened specifically for emoji selection through the IPC, move Tab focus only between the search field and emoji list"
-                defaultValue: true
-            }
-
-            ToggleSetting {
-                settingKey: "emojiHideRecentsWhileSearching"
-                label: "Hide Recents While Searching"
-                description: "Hide the recent emoji row as soon as the emoji search field has text"
-                defaultValue: true
-            }
-
-            SliderSetting {
-                settingKey: "emojiPopupWidth"
-                label: "Emoji Popup Width"
-                description: "Preferred width for the standalone Windows-style emoji popup"
-                defaultValue: 420
-                minimum: 320
-                maximum: 720
-                unit: "px"
-                leftIcon: "width"
-                visible: emojiStandaloneLayoutToggle.value
-            }
-
-            SliderSetting {
-                settingKey: "emojiPopupHeight"
-                label: "Emoji Popup Height"
-                description: "Preferred height for the standalone Windows-style emoji popup"
-                defaultValue: 520
-                minimum: 320
-                maximum: 820
-                unit: "px"
-                leftIcon: "height"
-                visible: emojiStandaloneLayoutToggle.value
-            }
-
-            SliderSetting {
-                settingKey: "emojiTileSize"
-                label: "Emoji Tile Size"
-                description: "Adjust the size of emoji and symbol tiles in both embedded and standalone layouts"
-                defaultValue: 38
-                minimum: 28
-                maximum: 64
-                unit: "px"
-                leftIcon: "grid_view"
-            }
-
-            SliderSetting {
-                settingKey: "emojiTileGap"
-                label: "Emoji Tile Spacing"
-                description: "Adjust the spacing between emoji tiles"
-                defaultValue: 6
-                minimum: 2
-                maximum: 16
-                unit: "px"
-                leftIcon: "space_dashboard"
-            }
-        }
-    }
-
-    // ── Pinned Data Limits ──
-    StyledRect {
-        visible: root.currentTab === 1
-        width: parent.width
-        height: limitsColumn.implicitHeight + Theme.spacingL * 2
-        radius: Theme.cornerRadius
-        color: Theme.surfaceContainerHigh
-
-        Column {
-            id: limitsColumn
-            anchors.fill: parent
-            anchors.margins: Theme.spacingL
-            spacing: Theme.spacingM
-
-            StyledText {
-                text: "Pinned Data Limits"
-                font.pixelSize: Theme.fontSizeMedium
-                font.weight: Font.Medium
-                color: Theme.surfaceText
-            }
-
-            Timer {
-                id: textLimitDebounce
-                interval: 300
-                repeat: false
-                onTriggered: root.saveValue("maxPinnedTextMb", Math.round(textLimitSlider.value))
-            }
-
-            Column {
-                width: parent.width
-                spacing: 2
-
-                Row {
-                    width: parent.width
-                    height: 24
-                    spacing: Theme.spacingM
-
-                    StyledText {
-                        text: "Max Pinned Text Size"
-                        font.pixelSize: Theme.fontSizeSmall
-                        width: 160
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    DankSlider {
-                        id: textLimitSlider
-                        width: parent.width - 160 - Theme.spacingM - textLimitValue.width - Theme.spacingM
-                        minimum: 1
-                        maximum: 10
-                        step: 1
-                        showValue: false
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Binding {
-                            target: textLimitSlider
-                            property: "value"
-                            value: loadValue("maxPinnedTextMb", 1)
-                        }
-
-                        onSliderValueChanged: () => {
-                            textLimitDebounce.restart();
-                        }
-                    }
-
-                    StyledText {
-                        id: textLimitValue
-                        text: Math.round(textLimitSlider.value) + " MB"
-                        font.pixelSize: Theme.fontSizeSmall
-                        width: 60
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-
-                StyledText {
-                    text: "Limit for pinned text size"
-                    font.pixelSize: Theme.fontSizeSmall * 0.9
-                    opacity: 0.6
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                }
-            }
-
-            Timer {
-                id: imageLimitDebounce
-                interval: 300
-                repeat: false
-                onTriggered: root.saveValue("maxPinnedImageMb", Math.round(imageLimitSlider.value))
-            }
-
-            Column {
-                width: parent.width
-                spacing: 2
-
-                Row {
-                    width: parent.width
-                    height: 24
-                    spacing: Theme.spacingM
-
-                    StyledText {
-                        text: "Max Pinned Image Size"
-                        font.pixelSize: Theme.fontSizeSmall
-                        width: 160
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    DankSlider {
-                        id: imageLimitSlider
-                        width: parent.width - 160 - Theme.spacingM - imageLimitValue.width - Theme.spacingM
-                        minimum: 5
-                        maximum: 100
-                        step: 1
-                        showValue: false
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Binding {
-                            target: imageLimitSlider
-                            property: "value"
-                            value: loadValue("maxPinnedImageMb", 5)
-                        }
-
-                        onSliderValueChanged: () => {
-                            imageLimitDebounce.restart();
-                        }
-                    }
-
-                    StyledText {
-                        id: imageLimitValue
-                        text: Math.round(imageLimitSlider.value) + " MB"
-                        font.pixelSize: Theme.fontSizeSmall
-                        width: 60
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-                }
-
-                StyledText {
-                    text: "Limit for pinned image size & image preview in clipboard"
-                    font.pixelSize: Theme.fontSizeSmall * 0.9
-                    opacity: 0.6
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                }
             }
         }
     }
@@ -1201,7 +872,7 @@ PluginSettings {
             ToggleSetting {
                 settingKey: "resetSelectionAfterPasteClose"
                 label: "Reset Clipboard Selection After Paste"
-                description: "Only for clipboard items: after paste closes the panel, reopen with the first clipboard item selected. Does not affect pinned or todo."
+                description: "Only for clipboard items: after paste closes the panel, reopen with the first clipboard item selected."
                 defaultValue: false
             }
 

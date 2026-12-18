@@ -28,7 +28,7 @@ Item {
     }
 
     function focusClipboardList() {
-        if (!listView || pluginApi?.mainInstance?.emojiLaunchRequested)
+        if (!listView)
             return;
         applyPendingSelectionReset();
         listView.forceActiveFocus();
@@ -54,7 +54,6 @@ Item {
             }
             if (pluginApi?.mainInstance) {
                 pluginApi.mainInstance.panelVisible = false;
-                pluginApi.mainInstance.clearEmojiLaunchRequest();
             }
         }
     }
@@ -72,8 +71,6 @@ Item {
     // Screen context - store reference for child components
     property var currentScreen: screen
 
-    // Track currently open ToDo context menu
-    property var activeContextMenu: null
     property var confirmDialog: clearConfirmDialog
 
     // Refresh clipboard list and load notecards when panel becomes visible
@@ -95,22 +92,7 @@ Item {
             }
             if (pluginApi?.mainInstance) {
                 pluginApi.mainInstance.panelVisible = false;
-                pluginApi.mainInstance.clearEmojiLaunchRequest();
             }
-        }
-    }
-
-    Connections {
-        target: pluginApi?.mainInstance || null
-
-        function onEmojiLaunchRevisionChanged() {
-            if (!root.visible)
-                return;
-            Qt.callLater(() => {
-                const selector = emojiStandaloneSelector;
-                if (selector && typeof selector.focusSearchField === "function")
-                    selector.focusSearchField();
-            });
         }
     }
 
@@ -144,11 +126,9 @@ Item {
     property bool enableTabNavigation: pluginApi?.pluginSettings?.enableTabNavigation ?? true
     property var categoryTabTarget: null
     property int categoryIndex: 0
-    property bool emojiStandaloneLaunch: !!(pluginApi?.mainInstance?.emojiLaunchRequested)
-    property bool emojiTabTrapActive: !!(pluginApi?.mainInstance?.emojiLaunchRequested && (pluginApi?.pluginSettings?.emojiTrapTabNavigationOnIpc ?? true))
 
     function categoryButtons() {
-        const buttons = [btnAll, btnText, btnImage, btnColorFilter, btnLink, btnCode, btnEmoji, btnFile];
+        const buttons = [btnAll, btnText, btnImage, btnColorFilter, btnLink, btnCode, btnFile];
         return buttons.filter(b => b && (b.visible === undefined || b.visible));
     }
 
@@ -164,10 +144,8 @@ Item {
             return 4;
         case "Code":
             return 5;
-        case "Emoji":
-            return 6;
         case "File":
-            return 7;
+            return 6;
         default:
             return 0;
         }
@@ -186,8 +164,6 @@ Item {
         case 5:
             return "Code";
         case 6:
-            return "Emoji";
-        case 7:
             return "File";
         default:
             return "";
@@ -295,18 +271,6 @@ Item {
     }
 
     function tabTargets() {
-        if (emojiTabTrapActive || emojiStandaloneLaunch) {
-            const selector = emojiStandaloneSelector;
-            const emojiTargets = [];
-            if (selector?.searchFieldItem)
-                emojiTargets.push(selector.searchFieldItem);
-            if (selector?.recentFocusTarget && selector.recentFocusTarget.visible)
-                emojiTargets.push(selector.recentFocusTarget);
-            if (selector?.gridFocusTarget)
-                emojiTargets.push(selector.gridFocusTarget);
-            return emojiTargets;
-        }
-
         const order = resolveTabOrder();
         const enabledSet = resolveEnabledSet();
 
@@ -490,8 +454,7 @@ Item {
     Keys.onDigit4Pressed: filterType = "Color"
     Keys.onDigit5Pressed: filterType = "Link"
     Keys.onDigit6Pressed: filterType = "Code"
-    Keys.onDigit7Pressed: filterType = "Emoji"
-    Keys.onDigit8Pressed: filterType = "File"
+    Keys.onDigit7Pressed: filterType = "File"
 
     // Fullscreen backdrop + click-to-close
     Rectangle {
@@ -508,7 +471,7 @@ Item {
             if (!(root.pluginApi?.pluginSettings?.closeOnOutsideClick ?? true)) {
                 return;
             }
-            const target = root.emojiStandaloneLaunch ? emojiStandaloneContainer : mainContainer;
+            const target = mainContainer;
             const p = mapToItem(target, mouse.x, mouse.y);
             const outside = (p.x < 0 || p.y < 0 || p.x > target.width || p.y > target.height);
             if (outside && root.pluginApi) {
@@ -517,65 +480,9 @@ Item {
         }
     }
 
-    Rectangle {
-        id: emojiStandaloneContainer
-        visible: root.emojiStandaloneLaunch
-        width: Math.min(480, Math.max(340, (screen?.width || 480) * 0.28))
-        height: Math.min(560, Math.max(380, (screen?.height || 560) * 0.58))
-        x: Math.max(Theme.spacingL, ((screen?.width || parent.width) - width) / 2)
-        y: Math.max(Theme.spacingL, ((screen?.height || parent.height) - height) / 2)
-        color: Theme.withAlpha(Theme.surfaceContainer, Theme.popupTransparency)
-        radius: Theme.cornerRadius
-        border.color: Theme.outlineMedium
-        border.width: 1
-
-        ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.spacingL
-            spacing: Theme.spacingM
-
-            RowLayout {
-                Layout.fillWidth: true
-
-                StyledText {
-                    text: "Emoji & Unicode"
-                    font.pixelSize: Theme.fontSizeLarge
-                    font.weight: Font.Medium
-                    color: Theme.surfaceText
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                }
-
-                DankActionButton {
-                    iconName: "close"
-                    tooltipText: "Close"
-                    backgroundColor: Theme.surfaceContainerHigh
-                    iconColor: Theme.surfaceText
-                    onClicked: root.pluginApi?.closePanel(screen)
-                }
-            }
-
-            EmojiUnicodePanel {
-                id: emojiStandaloneSelector
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                pluginApi: root.pluginApi
-                screen: root.currentScreen
-                standaloneMode: true
-                trapTabNavigation: root.emojiTabTrapActive || root.emojiStandaloneLaunch
-                focusSearchOnOpen: root.visible && root.emojiStandaloneLaunch && !!root.pluginApi?.mainInstance?.emojiLaunchRequested
-                onTabForwardRequested: root.advanceTab()
-                onTabBackwardRequested: root.reverseTab()
-            }
-        }
-    }
-
     // Main container - centered when not fullscreen
     Item {
         id: mainContainer
-        visible: !root.emojiStandaloneLaunch
         width: Math.min(root.contentPreferredWidth || parent.width, parent.width)
         height: Math.min(root.contentPreferredHeight || parent.height, parent.height)
         x: root.panelMarginLeft + Math.max(0, (root.screenAvailableWidth - width) / 2)
@@ -614,7 +521,6 @@ Item {
 
         WorkspaceBar {
             id: workspaceBar
-            visible: !root.emojiStandaloneLaunch
             z: 60
             anchors.left: parent.left
             anchors.top: parent.top
@@ -1418,107 +1324,6 @@ Item {
                                 }
                             }
 
-                            // --- EMOJI ---
-                            Item {
-                                readonly property string fType: "Emoji"
-                                readonly property color accentColor: Theme.primary
-                                readonly property color accentFgColor: Theme.primaryText
-                                readonly property bool isActive: root.filterType === fType
-                                readonly property int itemCount: {
-                                    const all = pluginApi?.mainInstance?.items || [];
-                                    return all.filter(i => (pluginApi?.mainInstance?.getItemType(i) || "Text") === "Emoji").length;
-                                }
-                                readonly property bool keyboardFocus: categoryFocus.activeFocus && root.categoryIndex === 6
-                                width: btnEmoji.width + Theme.fontSizeSmall
-                                height: btnEmoji.height + Theme.fontSizeSmall + 8
-
-                                Rectangle {
-                                    anchors.centerIn: btnEmoji
-                                    width: btnEmoji.width + 8
-                                    height: btnEmoji.height + 8
-                                    radius: (btnEmoji.height + 8) / 2
-                                    color: "transparent"
-                                    border.width: parent.keyboardFocus ? 2 : 0
-                                    border.color: Theme.primary
-                                    z: -1
-                                    opacity: parent.keyboardFocus ? 1 : 0
-                                    Behavior on opacity {
-                                        NumberAnimation {
-                                            duration: Theme.shortDuration
-                                        }
-                                    }
-                                }
-
-                                DankActionButton {
-                                    id: btnEmoji
-                                    anchors.centerIn: parent
-                                    iconName: "sentiment_satisfied"
-                                    tooltipText: "Emoji"
-                                    backgroundColor: parent.isActive ? Theme.primary : Theme.surfaceContainer
-                                    iconColor: parent.isActive ? Theme.primaryText : Theme.surfaceText
-                                    onClicked: root.filterType = "Emoji"
-                                    Keys.onTabPressed: event => {
-                                        root.advanceTab();
-                                        event.accepted = true;
-                                    }
-                                    Keys.onBacktabPressed: event => {
-                                        root.reverseTab();
-                                        event.accepted = true;
-                                    }
-                                }
-
-                                Rectangle {
-                                    anchors.top: btnEmoji.bottom
-                                    anchors.topMargin: 4
-                                    anchors.horizontalCenter: btnEmoji.horizontalCenter
-                                    width: btnEmoji.width * 0.6
-                                    height: 3
-                                    radius: 2
-                                    color: parent.isActive ? parent.accentColor : "transparent"
-                                    opacity: parent.isActive ? 1.0 : 0
-                                }
-
-                                Item {
-                                    visible: parent.itemCount > 0
-                                    anchors {
-                                        left: btnEmoji.left
-                                        top: btnEmoji.top
-                                        leftMargin: -Theme.fontSizeSmall * 0.55
-                                        topMargin: -Theme.fontSizeSmall * 0.25
-                                    }
-                                    width: Math.max(badgeEmoji.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeEmoji.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: Math.min(Theme.cornerRadius, width / 2)
-                                        color: parent.parent.isActive ? Theme.primary : Theme.surfaceContainerHighest
-                                        scale: parent.parent.parent.isActive ? 1.0 : 0.85
-                                        Behavior on scale {
-                                            NumberAnimation {
-                                                duration: Theme.shortDuration
-                                                easing.type: Easing.OutBack
-                                            }
-                                        }
-                                        Behavior on color {
-                                            enabled: true
-                                            ColorAnimation {
-                                                duration: Theme.shortDuration
-                                                easing.type: Easing.InOutCubic
-                                            }
-                                        }
-                                    }
-                                    StyledText {
-                                        id: badgeEmoji
-                                        anchors.centerIn: parent
-                                        text: parent.parent.itemCount > 99 ? "99+" : parent.parent.itemCount
-                                        font.pixelSize: Theme.fontSizeSmall * 0.75
-                                        font.bold: true
-                                        color: Theme.surfaceText
-                                    }
-                                }
-                            }
-
                             // --- FILE ---
                             Item {
                                 readonly property string fType: "File"
@@ -1529,7 +1334,7 @@ Item {
                                     const all = pluginApi?.mainInstance?.items || [];
                                     return all.filter(i => (pluginApi?.mainInstance?.getItemType(i) || "Text") === "File").length;
                                 }
-                                readonly property bool keyboardFocus: categoryFocus.activeFocus && root.categoryIndex === 7
+                                readonly property bool keyboardFocus: categoryFocus.activeFocus && root.categoryIndex === 6
                                 width: btnFile.width + Theme.fontSizeSmall
                                 height: btnFile.height + Theme.fontSizeSmall + 8
 
@@ -1637,7 +1442,7 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         Layout.topMargin: -2 * 1
                         onClicked: {
-                            clearConfirmDialog.show("Clear Clipboard History?", "This will remove all non-pinned clipboard history items. This action cannot be undone.", function () {
+                            clearConfirmDialog.show("Clear Clipboard History?", "This will remove all clipboard history items. This action cannot be undone.", function () {
                                 pluginApi?.mainInstance?.wipeAll();
                             }, function () {});
                         }
@@ -1772,8 +1577,7 @@ Item {
                                 [Qt.Key_4]: "Color",
                                 [Qt.Key_5]: "Link",
                                 [Qt.Key_6]: "Code",
-                                [Qt.Key_7]: "Emoji",
-                                [Qt.Key_8]: "File"
+                                [Qt.Key_7]: "File"
                             };
                             if (filterMap.hasOwnProperty(event.key)) {
                                 root.filterType = filterMap[event.key];
@@ -1789,12 +1593,6 @@ Item {
                         panelRoot: root
                         fixedHeight: listView.height
                         selected: listView.activeFocus && index === root.selectedIndex
-                        enableTodoIntegration: pluginApi?.pluginSettings?.todoEnabled ?? true
-                        isPinned: {
-                            const rev = root.pluginApi?.mainInstance?.pinnedRevision || 0;
-                            const pinnedItems = root.pluginApi?.mainInstance?.pinnedItems || [];
-                            return pinnedItems.some(p => p.id === clipboardId);
-                        }
                         onClicked: {
                             root.selectedIndex = index;
                             root.pluginApi?.mainInstance?.copyToClipboard(clipboardId);
@@ -1827,26 +1625,6 @@ Item {
                             root.pluginApi?.mainInstance?.deleteById(clipboardId);
                         }
 
-                        onPinClicked: {
-                            if (isPinned) {
-                                root.pluginApi?.mainInstance?.unpinItem(clipboardId);
-                                ToastService.showInfo("Item unpinned");
-                            } else {
-                                const pinnedItems = root.pluginApi?.mainInstance?.pinnedItems || [];
-                                if (pinnedItems.length >= 100) {
-                                    ToastService.showWarning(("Maximum {max} pinned items reached").replace("{max}", "100"));
-                                } else {
-                                    root.pluginApi?.mainInstance?.pinItem(clipboardId);
-                                    ToastService.showInfo("Item pinned");
-                                }
-                            }
-                        }
-
-                        onAddToTodoClicked: {
-                            if (preview) {
-                                root.pluginApi?.mainInstance?.addTodoWithText(preview.substring(0, 200), 0);
-                            }
-                        }
                     }
 
                     StyledText {
@@ -1898,7 +1676,6 @@ Item {
     // Tab switcher - top center
     Rectangle {
         id: viewTabSwitcher
-        visible: !root.emojiStandaloneLaunch
         z: 50
         anchors.horizontalCenter: parent.horizontalCenter
         y: 16

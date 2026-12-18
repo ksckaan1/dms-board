@@ -3,7 +3,6 @@ import Quickshell
 import Quickshell.Io
 import qs.Common
 import qs.Services
-import "EmojiCatalog.js" as EmojiCatalogData
 
 Item {
     id: root
@@ -28,10 +27,6 @@ Item {
     property var imageCacheOrder: []
     property int imageCacheRevision: 0
     readonly property int maxImageCacheSize: 50
-
-    // ── Pinned items ───────────────────────────────────────────────────────────
-    property var pinnedItems: []
-    property int pinnedRevision: 0
 
     // ── Note cards ────────────────────────────────────────────────────────────
     property var noteCards: []
@@ -61,37 +56,17 @@ Item {
     property var kanbanWorkspaceMap: ({})
     property int kanbanRevision: 0
 
-    // ── ToDo ───────────────────────────────────────────────────────────────────
-    property var todoPages: []
-    property var todos: []
-    property int todoRevision: 0
-
-    // ── Emoji & Unicode ──────────────────────────────────────────────────────
-    property var emojiCatalog: []
-    property var emojiCatalogById: ({})
-    property var emojiRecentIds: []
-    property var recentEmojiEntries: []
-    property int emojiRecentRevision: 0
-    property bool emojiLaunchRequested: false
-    property int emojiLaunchRevision: 0
-
     // ── Pending / selector state ───────────────────────────────────────────────
-    property string pendingSelectedText: ""
     property string pendingNoteCardText: ""
-    property int pendingPageId: 0
-    property string activeSelector: ""  // "todo" | "notecard"
+    property string activeSelector: ""
 
     // ── Auto-paste ─────────────────────────────────────────────────────────────
     property bool wtypeAvailable: false
     property bool autoPasteAfterNextCopy: false
 
     // ── Limits ────────────────────────────────────────────────────────────────
-    readonly property int maxPinnedItems: 100
     readonly property int maxNoteCards: 50
-    readonly property int maxTodoTextLength: 500
-    readonly property int maxPinnedTextMb: Math.max(1, Math.floor(pluginApi?.pluginSettings?.maxPinnedTextMb ?? 1)) * 1024 * 1024
-    readonly property int maxPinnedImageMb: Math.max(5, Math.floor(pluginApi?.pluginSettings?.maxPinnedImageMb ?? 5)) * 1024 * 1024
-    readonly property int maxPreviewImageSize: maxPinnedImageMb
+    readonly property int maxPreviewImageSize: 5 * 1024 * 1024
     readonly property bool useBuiltInDmsClipboard: pluginApi?.pluginSettings?.useDmsClipboard ?? (pluginApi?.pluginSettings?.useBuiltInDmsClipboard ?? true)
 
     // ── Paths ──────────────────────────────────────────────────────────────────
@@ -115,102 +90,6 @@ Item {
     // FILE VIEWS
     // ══════════════════════════════════════════════════════════════════════════
 
-    FileView {
-        id: pinnedFile
-        path: clipboardPlusConfigDir + "/pinned.json"
-        watchChanges: true
-        printErrors: false
-        onLoaded: {
-            if (root.useBuiltInDmsClipboard)
-                return;
-            try {
-                const data = JSON.parse(text());
-                root.pinnedItems = data.items || [];
-            } catch (_) {
-                root.pinnedItems = [];
-            }
-            root.pinnedRevision++;
-        }
-        onLoadFailed: {
-            if (root.useBuiltInDmsClipboard)
-                return;
-            root.pinnedItems = [];
-            root.pinnedRevision++;
-        }
-    }
-
-    FileView {
-        id: todoFile
-        path: clipboardPlusConfigDir + "/todo.json"
-        watchChanges: false
-        blockWrites: false
-        atomicWrites: true
-        printErrors: false
-        onLoaded: {
-            const raw = text();
-            let parsed = null;
-            let repaired = false;
-            try {
-                parsed = JSON.parse(raw);
-            } catch (_) {
-                const lastBrace = raw.lastIndexOf("}");
-                if (lastBrace !== -1) {
-                    try {
-                        parsed = JSON.parse(raw.slice(0, lastBrace + 1));
-                        repaired = true;
-                    } catch (_2) {}
-                }
-            }
-            const data = parsed || {};
-            const pages = data.pages || [];
-            root.todoPages = pages.length > 0 ? pages : [
-                {
-                    id: 1,
-                    name: "Inbox"
-                }
-            ];
-            root.todos = Array.isArray(data.todos) ? data.todos : [];
-            root.todoRevision++;
-            if (repaired)
-                root.saveTodoFile();
-        }
-        onLoadFailed: error => {
-            if (error === 2) {
-                root.todoPages = [
-                    {
-                        id: 1,
-                        name: "Inbox"
-                    }
-                ];
-                root.todos = [];
-                root.todoRevision++;
-                root.saveTodoFile();
-            }
-        }
-    }
-
-    FileView {
-        id: emojiRecentFile
-        path: clipboardPlusConfigDir + "/emoji-recents.json"
-        watchChanges: true
-        blockWrites: false
-        atomicWrites: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const data = JSON.parse(text());
-                root.emojiRecentIds = Array.isArray(data.items) ? data.items.map(String) : [];
-            } catch (_) {
-                root.emojiRecentIds = [];
-            }
-            root.refreshRecentEmojiEntries();
-        }
-        onLoadFailed: {
-            root.emojiRecentIds = [];
-            root.refreshRecentEmojiEntries();
-        }
-    }
-
     // ══════════════════════════════════════════════════════════════════════════
     // IPC HANDLER  (single handler, target: "clipboardPlus")
     // ══════════════════════════════════════════════════════════════════════════
@@ -231,20 +110,6 @@ Item {
             root.ipcTogglePanel();
         }
 
-        function pinClipboardItem(cliphistId: string) {
-            root.pinItem(cliphistId);
-        }
-        function unpinItem(pinnedId: string) {
-            root.unpinItem(pinnedId);
-        }
-        function copyPinned(pinnedId: string) {
-            root.copyPinnedToClipboard(pinnedId);
-        }
-
-        function addClipboardToTodo() {
-            root.fetchTextThen("clipboard", t => root.addTodoWithText(t, 0));
-        }
-
         function addNoteCard(text: string) {
             root.createNoteCard(text || "");
         }
@@ -258,110 +123,21 @@ Item {
         function addClipboardToNoteCard() {
             root.fetchTextThen("clipboard", t => root.showSelector("notecard", t));
         }
-
-        function openEmojiPanel() {
-            root.ipcOpenEmojiPanel();
-        }
     }
 
     function ipcOpenPanel() {
-        root.clearEmojiLaunchRequest();
         pluginApi?.withCurrentScreen(screen => pluginApi.openPanel(screen));
     }
     function ipcClosePanel() {
         pluginApi?.withCurrentScreen(screen => pluginApi.closePanel(screen));
     }
     function ipcTogglePanel() {
-        root.clearEmojiLaunchRequest();
         pluginApi?.withCurrentScreen(screen => pluginApi.togglePanel(screen));
     }
-    function ipcOpenEmojiPanel() {
-        root.emojiLaunchRequested = true;
-        root.emojiLaunchRevision++;
-        pluginApi?.withCurrentScreen(screen => pluginApi.openPanel(screen, true));
-    }
-    function clearEmojiLaunchRequest() {
-        root.emojiLaunchRequested = false;
-    }
-
     function clipboardHistoryCommand(width) {
         if (root.useBuiltInDmsClipboard)
             return ["dms", "cl", "history", "--json"];
         return ["cliphist", "list", "-preview-width", String(width)];
-    }
-
-    function buildEmojiCatalog() {
-        const catalog = [];
-        const byId = {};
-
-        function pushEntries(entries, field, type) {
-            const list = Array.isArray(entries) ? entries : [];
-            for (let i = 0; i < list.length; i++) {
-                const item = list[i];
-                const glyph = item ? String(item[field] || "") : "";
-                if (!glyph)
-                    continue;
-                const id = type + ":" + glyph;
-                const entry = {
-                    id: id,
-                    glyph: glyph,
-                    name: String(item.name || glyph),
-                    keywords: Array.isArray(item.keywords) ? item.keywords.map(k => String(k).toLowerCase()) : [],
-                    type: type
-                };
-                catalog.push(entry);
-                byId[id] = entry;
-            }
-        }
-
-        pushEntries(EmojiCatalogData.getEmojiEntries(), "emoji", "emoji");
-        pushEntries(EmojiCatalogData.getUnicodeEntries(), "char", "unicode");
-        pushEntries(EmojiCatalogData.getLatinExtendedEntries(), "char", "latin");
-        pushEntries(EmojiCatalogData.getNerdFontEntries(), "char", "nerdfont");
-
-        root.emojiCatalog = catalog;
-        root.emojiCatalogById = byId;
-        root.refreshRecentEmojiEntries();
-    }
-
-    function refreshRecentEmojiEntries() {
-        const byId = root.emojiCatalogById || {};
-        const entries = [];
-        const seen = {};
-        const ids = Array.isArray(root.emojiRecentIds) ? root.emojiRecentIds : [];
-        for (let i = 0; i < ids.length; i++) {
-            const id = String(ids[i]);
-            if (seen[id] || !byId[id])
-                continue;
-            seen[id] = true;
-            entries.push(byId[id]);
-        }
-        root.recentEmojiEntries = entries;
-        root.emojiRecentRevision++;
-    }
-
-    function saveEmojiRecentFile() {
-        emojiRecentFile.setText(JSON.stringify({
-            items: root.emojiRecentIds.slice(0, 40)
-        }, null, 2));
-    }
-
-    function recordRecentEmoji(entry) {
-        if (!entry || !entry.id)
-            return;
-        const id = String(entry.id);
-        const next = [id];
-        const current = Array.isArray(root.emojiRecentIds) ? root.emojiRecentIds : [];
-        for (let i = 0; i < current.length; i++) {
-            const existing = String(current[i]);
-            if (existing !== id)
-                next.push(existing);
-            if (next.length >= 40)
-                break;
-        }
-        root.emojiRecentIds = next;
-        root.refreshRecentEmojiEntries();
-        root.saveEmojiRecentFile();
     }
 
     function clipboardHeadCommand() {
@@ -442,8 +218,7 @@ Item {
                     id,
                     preview,
                     isImage,
-                    mime,
-                    pinned: false
+                    mime
                 };
             });
         }
@@ -466,8 +241,7 @@ Item {
                 id,
                 preview,
                 isImage,
-                mime,
-                pinned: Boolean(entry.pinned)
+                mime
             };
         }).filter(entry => entry.id.length > 0);
     }
@@ -484,27 +258,9 @@ Item {
                 id,
                 preview,
                 isImage,
-                mime,
-                pinned: Boolean(entry.pinned)
+                mime
             };
         }).filter(entry => entry.id.length > 0);
-    }
-
-    function syncBuiltInPinnedItems() {
-        if (!root.useBuiltInDmsClipboard)
-            return;
-        root.pinnedItems = root.items.filter(item => item.pinned).map(item => {
-            return {
-                id: item.id,
-                cliphistId: item.id,
-                content: "",
-                preview: item.preview,
-                mime: item.mime || "text/plain",
-                isImage: item.isImage || false,
-                pinnedAt: Date.now()
-            };
-        });
-        root.pinnedRevision++;
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -518,13 +274,11 @@ Item {
         if (root.useBuiltInDmsClipboard) {
             root.requestBuiltInClipboardHistory(function (entries) {
                 root.items = root.parseBuiltInHistoryEntries(entries);
-                root.syncBuiltInPinnedItems();
                 root.loading = false;
                 if (root.items.length > 0)
                     root.lastClipboardId = root.items[0].id;
             }, function () {
                 root.items = [];
-                root.syncBuiltInPinnedItems();
                 root.loading = false;
             });
             return;
@@ -545,7 +299,6 @@ Item {
                 return;
             }
             root.items = root.parseHistoryItems(stdout.text);
-            root.syncBuiltInPinnedItems();
             root.loading = false;
             if (root.items.length > 0) {
                 root.lastClipboardId = root.items[0].id;
@@ -568,8 +321,7 @@ Item {
                     const id = builtInItems.length > 0 ? builtInItems[0].id : "";
                     if (id && id !== root.lastClipboardId) {
                         root.items = builtInItems;
-                        root.syncBuiltInPinnedItems();
-                        root.lastClipboardId = id;
+                                root.lastClipboardId = id;
                     }
                 });
                 return;
@@ -603,7 +355,6 @@ Item {
         function onClipboardStateUpdate(data) {
             const builtInItems = root.parseBuiltInHistoryEntries(data?.history || []);
             root.items = builtInItems;
-            root.syncBuiltInPinnedItems();
             root.loading = false;
             if (builtInItems.length > 0)
                 root.lastClipboardId = builtInItems[0].id;
@@ -664,7 +415,7 @@ Item {
         }
     }
 
-    // Copy raw text or binary (used by pinned items)
+    // Copy raw text or binary
     function copyRawText(text, silent) {
         if (text == null)
             return;
@@ -947,203 +698,6 @@ Item {
         root.imageCacheOrder = [];
         root.imageCacheRevision++;
         root.firstSeenById = {};
-    }
-
-    // ══════════════════════════════════════════════════════════════════════════
-    // PINNED ITEMS
-    // ══════════════════════════════════════════════════════════════════════════
-
-    function pinItem(cliphistId) {
-        if (!cliphistId || !/^\d+$/.test(String(cliphistId))) {
-            ToastService.showError("Invalid clipboard item");
-            return;
-        }
-        if (root.useBuiltInDmsClipboard) {
-            DMSService.sendRequest("clipboard.getPinnedCount", null, function (countResponse) {
-                if (countResponse?.error) {
-                    ToastService.showError("Failed to check pin limit");
-                    return;
-                }
-                const count = Number(countResponse?.result?.count ?? 0);
-                if (count >= maxPinnedItems) {
-                    ToastService.showWarning(("Maximum {max} pinned items reached").replace("{max}", maxPinnedItems));
-                    return;
-                }
-                DMSService.sendRequest("clipboard.pinEntry", {
-                    id: Number(cliphistId)
-                }, function (response) {
-                    if (response?.error) {
-                        ToastService.showError("Failed to pin item");
-                        return;
-                    }
-                    root.list();
-                    ToastService.showInfo("Item pinned");
-                });
-            });
-            return;
-        }
-        if (root.pinnedItems.length >= maxPinnedItems) {
-            ToastService.showWarning(("Maximum {max} pinned items reached").replace("{max}", maxPinnedItems));
-            return;
-        }
-        const item = root.items.find(i => i.id === cliphistId);
-        if (!item) {
-            ToastService.showError("Item not found in clipboard");
-            return;
-        }
-
-        const newItem = {
-            id: "pinned-" + Date.now() + "-" + cliphistId,
-            cliphistId,
-            content: "",
-            preview: item.preview,
-            mime: item.mime || "text/plain",
-            isImage: item.isImage || false,
-            pinnedAt: Date.now()
-        };
-        if (item.isImage && root.useBuiltInDmsClipboard) {
-            root.requestBuiltInClipboardEntry(cliphistId, function (entry) {
-                const base64 = String(entry.data || "").trim();
-                const mimeType = String(entry.mimeType || newItem.mime || "image/png");
-                if (!base64) {
-                    ToastService.showError("Failed to pin image");
-                    return;
-                }
-                if ((base64.length * 3) / 4 > root.maxPinnedImageMb) {
-                    ToastService.showWarning("Image too large to pin (max 5MB)");
-                    return;
-                }
-                newItem.mime = mimeType;
-                newItem.content = "data:" + mimeType + ";base64," + base64;
-                root.pinnedItems = [...root.pinnedItems, newItem];
-                root.savePinnedFile();
-                Quickshell.execDetached(["dms", "cl", "delete", String(newItem.cliphistId)]);
-                root.pinnedRevision++;
-                ToastService.showInfo("Item pinned");
-            }, function () {
-                ToastService.showError("Failed to pin image");
-            });
-            return;
-        }
-        decodeProc.pinnedItem = newItem;
-        decodeProc.command = item.isImage ? ["sh", "-c", `cliphist decode ${cliphistId} | base64 -w 0`] : root.clipboardGetTextCommand(cliphistId);
-        decodeProc.running = true;
-    }
-
-    Process {
-        id: decodeProc
-        property var pinnedItem: null
-        stdout: StdioCollector {}
-        onExited: exitCode => {
-            if (exitCode !== 0) {
-                ToastService.showError("Failed to pin item");
-                return;
-            }
-            const item = pinnedItem;
-            if (item.isImage) {
-                let base64 = "";
-                let mimeType = item.mime;
-                base64 = String(stdout.text).trim();
-                if (!base64) {
-                    ToastService.showError("Failed to pin image");
-                    return;
-                }
-                if ((base64.length * 3) / 4 > root.maxPinnedImageMb) {
-                    ToastService.showWarning("Image too large to pin (max 5MB)");
-                    return;
-                }
-                item.mime = mimeType;
-                item.content = "data:" + mimeType + ";base64," + base64;
-            } else {
-                const text = String(stdout.text);
-                if (text.length > root.maxPinnedTextMb) {
-                    ToastService.showWarning("Text too large to pin (max 1MB)");
-                    return;
-                }
-                item.content = text;
-            }
-            root.pinnedItems = [...root.pinnedItems, item];
-            root.savePinnedFile();
-            Quickshell.execDetached(root.useBuiltInDmsClipboard ? ["dms", "cl", "delete", String(item.cliphistId)] : ["cliphist", "delete", String(item.cliphistId)]);
-            root.pinnedRevision++;
-            ToastService.showInfo("Item pinned");
-        }
-    }
-
-    function unpinItem(pinnedId) {
-        if (root.useBuiltInDmsClipboard) {
-            if (!pinnedId || !/^\d+$/.test(String(pinnedId))) {
-                ToastService.showError("Invalid pinned item");
-                return;
-            }
-            DMSService.sendRequest("clipboard.unpinEntry", {
-                id: Number(pinnedId)
-            }, function (response) {
-                if (response?.error) {
-                    ToastService.showError("Failed to unpin item");
-                    return;
-                }
-                root.list();
-                ToastService.showInfo("Item unpinned");
-            });
-            return;
-        }
-        root.pinnedItems = root.pinnedItems.filter(i => i.id !== pinnedId);
-        root.savePinnedFile();
-        root.pinnedRevision++;
-        ToastService.showInfo("Item unpinned");
-    }
-
-    function deletePinnedItem(pinnedId) {
-        if (root.useBuiltInDmsClipboard) {
-            if (!pinnedId || !/^\d+$/.test(String(pinnedId))) {
-                ToastService.showError("Invalid pinned item");
-                return;
-            }
-            DMSService.sendRequest("clipboard.deleteEntry", {
-                id: Number(pinnedId)
-            }, function (response) {
-                if (response?.error) {
-                    ToastService.showError("Failed to delete pinned item");
-                    return;
-                }
-                root.list();
-                ToastService.showInfo("Pinned item deleted");
-            });
-            return;
-        }
-        root.pinnedItems = root.pinnedItems.filter(i => i.id !== pinnedId);
-        root.savePinnedFile();
-        root.pinnedRevision++;
-        ToastService.showInfo("Item unpinned");
-    }
-
-    function copyPinnedToClipboard(pinnedId) {
-        const item = root.pinnedItems.find(i => i.id === pinnedId);
-        if (!item)
-            return;
-        if (root.useBuiltInDmsClipboard) {
-            copyToClipboard(item.cliphistId || item.id);
-            return;
-        }
-        if (item.isImage && item.content) {
-            const matches = item.content.match(/^data:([^;]+);base64,(.+)$/);
-            if (!matches) {
-                ToastService.showError("Failed to copy image");
-                return;
-            }
-            copyRawImage(matches[1], matches[2], false);
-        } else {
-            copyRawText(item.content || "", false);
-        }
-    }
-
-    function savePinnedFile() {
-        const payload = JSON.stringify({
-            items: root.pinnedItems
-        }, null, 2);
-        const filePath = clipboardPlusConfigDir + "/pinned.json";
-        root.writeTextFile(filePath, payload);
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -1692,82 +1246,6 @@ Item {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // TODO
-    // ══════════════════════════════════════════════════════════════════════════
-
-    function ensureTodoData() {
-        if (!Array.isArray(root.todoPages) || root.todoPages.length === 0)
-            root.todoPages = [
-                {
-                    id: 1,
-                    name: "Inbox"
-                }
-            ];
-        if (!Array.isArray(root.todos))
-            root.todos = [];
-        return {
-            pages: root.todoPages,
-            todos: root.todos
-        };
-    }
-
-    function saveTodoFile() {
-        todoFile.setText(JSON.stringify({
-            pages: root.todoPages,
-            todos: root.todos
-        }, null, 2));
-    }
-
-    function addTodoWithText(text, pageId) {
-        if (!text?.length) {
-            ToastService.showError("No text to add");
-            return;
-        }
-        const normalizedText = text.substring(0, maxTodoTextLength).replace(/\s+/g, " ").trim();
-        const store = ensureTodoData();
-        const targetPageId = pageId || store.pages[0]?.id || 1;
-        root.todos = [...store.todos,
-            {
-                id: Date.now(),
-                text: normalizedText,
-                completed: false,
-                createdAt: new Date().toISOString(),
-                pageId: targetPageId,
-                priority: "medium",
-                details: ""
-            }
-        ];
-        root.todoRevision++;
-        saveTodoFile();
-        ToastService.showInfo("Added to ToDo");
-        copyRawText(text, true);
-    }
-
-    function toggleTodo(todoId) {
-        const idx = root.todos.findIndex(t => t.id === todoId);
-        if (idx === -1)
-            return;
-        const newTodos = root.todos.slice();
-        newTodos[idx] = Object.assign({}, root.todos[idx], {
-            completed: !root.todos[idx].completed
-        });
-        root.todos = newTodos;
-        root.todoRevision++;
-        saveTodoFile();
-    }
-
-    function deleteTodo(todoId) {
-        const idx = root.todos.findIndex(t => t.id === todoId);
-        if (idx === -1)
-            return;
-        const newTodos = root.todos.slice();
-        newTodos.splice(idx, 1);
-        root.todos = newTodos;
-        root.todoRevision++;
-        saveTodoFile();
-    }
-
-    // ══════════════════════════════════════════════════════════════════════════
     // TEXT FETCH HELPER
     // ══════════════════════════════════════════════════════════════════════════
     // source: "clipboard"
@@ -1800,9 +1278,6 @@ Item {
     }
 
     // ── Convenience wrappers kept for Panel.qml call-sites ────────────────────
-    function getClipboardAndAddTodoImmediate() {
-        fetchTextThen("clipboard", t => addTodoWithText(t, 0));
-    }
     function getClipboardAndShowNoteSelector() {
         fetchTextThen("clipboard", t => {
             copyRawText(t, true);
@@ -1811,35 +1286,18 @@ Item {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // SELECTORS  (todo page / note card)
+    // SELECTORS  (note card)
     // ══════════════════════════════════════════════════════════════════════════
 
-    // Unified entry point
     function showSelector(type, text) {
         root.activeSelector = type;
-        if (type === "todo") {
-            root.pendingSelectedText = text;
-            todoPageSelector?.show(text, ensureTodoData().pages);
-        } else {
-            root.pendingNoteCardText = text;
-            root.loadNoteCards();
-            Qt.callLater(() => noteCardSelector?.show(text, root.workspaceNoteCards));
-        }
+        root.pendingNoteCardText = text;
+        root.loadNoteCards();
+        Qt.callLater(() => noteCardSelector?.show(text, root.workspaceNoteCards));
     }
 
-    // Keep legacy name working
-    function showTodoPageSelector(text) {
-        showSelector("todo", text);
-    }
     function showNoteCardSelector(text) {
         showSelector("notecard", text);
-    }
-
-    function handleTodoPageSelected(pageId, pageName) {
-        if (root.pendingSelectedText) {
-            root.addTodoWithText(root.pendingSelectedText, pageId);
-            root.pendingSelectedText = "";
-        }
     }
 
     function handleNoteCardSelected(noteId, noteTitle) {
@@ -1847,25 +1305,6 @@ Item {
             root.appendTextToNoteCard(noteId, root.pendingNoteCardText);
             root.pendingNoteCardText = "";
         }
-    }
-
-    function handleCreateNewTodoPage() {
-        if (!root.pendingSelectedText)
-            return;
-        const store = ensureTodoData();
-        const pageId = Date.now();
-        const pageName = root.pendingSelectedText.substring(0, 24) || "New Page";
-        root.todoPages = [...store.pages,
-            {
-                id: pageId,
-                name: pageName
-            }
-        ];
-        root.todoRevision++;
-        saveTodoFile();
-        root.addTodoWithText(root.pendingSelectedText, pageId);
-        ToastService.showInfo("New ToDo page created");
-        root.pendingSelectedText = "";
     }
 
     function handleCreateNewNoteFromSelection() {
@@ -1889,13 +1328,9 @@ Item {
                     root.selectionMenu = this;
             }
             onItemSelected: action => {
-                if (root.activeSelector === "notecard")
-                    root.noteCardSelector?.handleItemSelected(action);
-                else if (root.activeSelector === "todo")
-                    root.todoPageSelector?.handleItemSelected(action);
+                root.noteCardSelector?.handleItemSelected(action);
             }
             onCancelled: {
-                root.pendingSelectedText = "";
                 root.pendingNoteCardText = "";
             }
         }
@@ -1906,12 +1341,6 @@ Item {
         selectionMenu: root.selectionMenu
         onNoteSelected: (id, title) => root.handleNoteCardSelected(id, title)
         onCreateNewNote: () => root.handleCreateNewNoteFromSelection()
-    }
-
-    property var todoPageSelector: TodoPageSelector {
-        pluginApi: root.pluginApi
-        selectionMenu: root.selectionMenu
-        onPageSelected: (pageId, pageName) => root.handleTodoPageSelected(pageId, pageName)
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -1993,10 +1422,6 @@ Item {
         if (/^[\{\[\(]/.test(trimmed))
             return "Code";
 
-        // Emoji
-        if (trimmed.length <= 4 && trimmed.length > 0 && trimmed.charCodeAt(0) > 255)
-            return "Emoji";
-
         // File path
         if (/^file:\/\//.test(trimmed))
             return "File";
@@ -2020,26 +1445,17 @@ Item {
         Quickshell.execDetached(["mkdir", "-p", root.clipboardPlusConfigDir]);
         Quickshell.execDetached(["mkdir", "-p", root.noteCardsDir]);
 
-        // Create empty pinned.json if missing
-        Quickshell.execDetached(["sh", "-c", `[ -f "${clipboardPlusConfigDir}/pinned.json" ] || echo '{"items":[]}' > "${clipboardPlusConfigDir}/pinned.json"`]);
-        Quickshell.execDetached(["sh", "-c", `[ -f "${clipboardPlusConfigDir}/emoji-recents.json" ] || echo '{"items":[]}' > "${clipboardPlusConfigDir}/emoji-recents.json"`]);
-
-        buildEmojiCatalog();
-        pinnedFile.reload();
-        todoFile.reload();
-        emojiRecentFile.reload();
         loadNoteCards();
         list();
     }
 
     Component.onDestruction: {
-        const procs = [listProc, decodeProc, copyRawTextProc, copyRawImageProc, imageDecodeProc, fetchTextProc, copyDecodeProc, deleteItemProc, wipeProc, loadNoteCardsProc, wtypeCheckProc, autoPasteProc, textDecodeProc];
+        const procs = [listProc, copyRawTextProc, copyRawImageProc, imageDecodeProc, fetchTextProc, copyDecodeProc, deleteItemProc, wipeProc, loadNoteCardsProc, wtypeCheckProc, autoPasteProc, textDecodeProc];
         procs.forEach(p => {
             if (p.running)
                 p.terminate();
         });
         autoPasteTimer.stop();
-        pinnedItems = [];
         noteCards = [];
         items = [];
         firstSeenById = {};
