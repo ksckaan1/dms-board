@@ -58,7 +58,6 @@ Item {
     property string activeSelector: ""
 
     // ── Auto-paste ─────────────────────────────────────────────────────────────
-    property bool wtypeAvailable: false
     property bool autoPasteAfterNextCopy: false
 
     // ── Limits ────────────────────────────────────────────────────────────────
@@ -73,14 +72,9 @@ Item {
         return (custom && String(custom).trim().length > 0) ? custom : defaultConfigRoot;
     }
     readonly property string boardConfigDir: configRoot + "/data"
-    readonly property string noteCardsDir: boardConfigDir + "/notecards"
     readonly property string exportBasePath: {
         const custom = pluginApi?.pluginSettings?.exportPath;
         return (custom && String(custom).trim().length > 0) ? custom : (Quickshell.env("HOME") + "/Documents");
-    }
-
-    function writeTextFile(path, text) {
-        Quickshell.execDetached(["bash", "-c", "mkdir -p \"$(dirname \"$2\")\" && printf '%s' \"$1\" > \"$2\"", "--", String(text ?? ""), String(path)]);
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -430,47 +424,7 @@ Item {
         }
     }
 
-    // ── Poll while panel is open (optional setting) ───────────────────────────
     property string lastClipboardId: ""
-
-    Timer {
-        id: clipboardPollTimer
-        interval: 500
-        repeat: true
-        running: root.panelVisible && (pluginApi?.pluginSettings?.listenClipboardWhileOpen ?? false)
-        onTriggered: {
-            if (root.useBuiltInDmsClipboard) {
-                root.requestBuiltInClipboardHistory(function (entries) {
-                    const builtInItems = root.parseBuiltInHistoryEntries(entries);
-                    const id = builtInItems.length > 0 ? builtInItems[0].id : "";
-                    if (id && id !== root.lastClipboardId) {
-                        root.items = builtInItems;
-                                root.lastClipboardId = id;
-                    }
-                });
-                return;
-            }
-            if (!clipboardPollProc.running) {
-                clipboardPollProc.command = root.clipboardHeadCommand();
-                clipboardPollProc.running = true;
-            }
-        }
-    }
-
-    Process {
-        id: clipboardPollProc
-        stdout: StdioCollector {}
-        onExited: exitCode => {
-            if (exitCode !== 0)
-                return;
-            const polledItems = root.parseHistoryItems(stdout.text);
-            const id = polledItems.length > 0 ? polledItems[0].id : "";
-            if (id && id !== root.lastClipboardId) {
-                root.lastClipboardId = id;
-                root.list();
-            }
-        }
-    }
 
     Connections {
         target: DMSService
@@ -842,37 +796,55 @@ Item {
         }
     }
 
-    function loadNoteCards() {
-        root.noteCardsLoaded = false;
-        root.noteCardsLoadToken++;
-        loadNoteCardsProc.loadToken = root.noteCardsLoadToken;
-        const script = "cd '" + root.noteCardsDir + "' || { echo '[]'; exit 0; };\n" + "python3 - <<'PY'\n" + "import json, glob\n" + "notes = []\n" + "for path in sorted(glob.glob('*.json')):\n" + "  try:\n" + "    with open(path, 'r') as f:\n" + "      notes.append(json.load(f))\n" + "  except Exception:\n" + "    pass\n" + "print(json.dumps(notes))\n" + "PY";
-        loadNoteCardsProc.command = ["bash", "-c", script];
-        loadNoteCardsProc.running = true;
+    function applyLoadedNotes(raw) {
+        let loaded = [];
+        try {
+            const parsed = JSON.parse(String(raw || "[]"));
+            if (Array.isArray(parsed))
+                loaded = parsed;
+        } catch (_) {}
+        root.noteCards = loaded.filter(n => !root.deletedNoteIds[String(n.id)]).map(n => {
+            if (!n.workspaceId)
+                n.workspaceId = root.defaultWorkspaceId;
+            return n;
+        });
+        root.noteCardsRevision++;
+        root.noteCardsLoaded = true;
     }
 
-    Process {
-        id: loadNoteCardsProc
-        property int loadToken: 0
-        stdout: StdioCollector {}
-        stderr: StdioCollector {}
-        onExited: exitCode => {
-            if (loadToken !== root.noteCardsLoadToken)
-                return;
-            try {
-                const output = String(stdout.text || "").trim();
-                const loaded = (!output || output === "[]") ? [] : JSON.parse(output);
-                root.noteCards = (Array.isArray(loaded) ? loaded : []).filter(n => !root.deletedNoteIds[String(n.id)]).map(n => {
-                    if (!n.workspaceId)
-                        n.workspaceId = root.defaultWorkspaceId;
-                    return n;
-                });
-            } catch (_) {
-                root.noteCards = [];
-            }
+    function loadNoteCards() {
+        root.noteCardsLoaded = false;
+        notesFile.reload();
+    }
+
+    function saveNotesFile() {
+        notesFile.setText(JSON.stringify(root.noteCards || [], null, 2));
+    }
+
+    FileView {
+        id: notesFile
+        path: boardConfigDir + "/notes.json"
+        watchChanges: false
+        blockWrites: false
+        atomicWrites: true
+        printErrors: false
+        onLoaded: root.applyLoadedNotes(notesFile.text())
+        onLoadFailed: error => {
+            root.noteCards = [];
             root.noteCardsRevision++;
             root.noteCardsLoaded = true;
+            if (error === 2)
+                root.saveNotesFile();
         }
+    }
+
+    FileView {
+        id: exportNoteFile
+        path: ""
+        blockLoading: true
+        blockWrites: false
+        atomicWrites: true
+        printErrors: false
     }
 
     function createNoteCard(initialText) {
@@ -937,35 +909,21 @@ Item {
     }
 
     function deleteNoteCard(noteId) {
-        const note = root.noteCards.find(n => n.id === noteId);
-        if (note) {
+        if (root.noteCards.some(n => n.id === noteId))
             root.deletedNoteIds[String(noteId)] = true;
-            Quickshell.execDetached(["rm", "-f", root.noteCardsDir + "/" + getNoteFilename(note)]);
-            const safePattern = /^notecard_\d{6}-\d{6}\.txt$/;
-            (note.exportedFiles || []).forEach(f => {
-                if (safePattern.test(f))
-                    Quickshell.execDetached(["rm", "-f", root.exportBasePath + "/" + f]);
-            });
-        }
         root.noteCards = root.noteCards.filter(n => n.id !== noteId);
         root.noteCardsRevision++;
         root.noteCardsLoadToken++;
+        root.saveNotesFile();
         ToastService.showInfo("Note deleted");
     }
 
     function clearAllNoteCards() {
-        const safePattern = /^notecard_\d{6}-\d{6}\.txt$/;
-        root.noteCards.forEach(note => {
-            Quickshell.execDetached(["rm", "-f", root.noteCardsDir + "/" + getNoteFilename(note)]);
-            (note.exportedFiles || []).forEach(f => {
-                if (safePattern.test(f))
-                    Quickshell.execDetached(["rm", "-f", root.exportBasePath + "/" + f]);
-            });
-        });
         root.noteCards = [];
         root.noteCardsRevision++;
         root.noteCardsLoadToken++;
         root.deletedNoteIds = ({});
+        root.saveNotesFile();
         ToastService.showInfo("All notes cleared");
     }
 
@@ -982,7 +940,8 @@ Item {
         Quickshell.execDetached(["mkdir", "-p", root.exportBasePath]);
         const title = (note.title || "").trim();
         const exportText = title.length > 0 ? (title + "\n---\n" + (note.content || "")) : (note.content || "");
-        root.writeTextFile(filePath, exportText);
+        exportNoteFile.path = filePath;
+        exportNoteFile.setText(exportText);
         root.updateNoteCard(noteId, {
             exportedFiles: [...(note.exportedFiles || []), fileName]
         });
@@ -1013,17 +972,10 @@ Item {
         ToastService.showInfo("Text added to note");
     }
 
-    function getNoteFilename(note) {
-        if (!note)
-            return "untitled.json";
-        return String(note.id || "untitled").replace(/[^a-zA-Z0-9-_]/g, '_') + ".json";
-    }
-
     function saveNoteCard(note) {
         if (!note)
             return;
-        const filePath = root.noteCardsDir + "/" + getNoteFilename(note);
-        root.writeTextFile(filePath, JSON.stringify(note, null, 2));
+        root.saveNotesFile();
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -1041,7 +993,7 @@ Item {
     // ── Workspaces ────────────────────────────────────────────────────────────
 
     function saveWorkspacesFile() {
-        root.writeTextFile(root.boardConfigDir + "/workspaces.json", JSON.stringify({
+        workspacesFile.setText(JSON.stringify({
             workspaces: root.workspaces || [],
             currentWorkspaceId: root.currentWorkspaceId || root.defaultWorkspaceId
         }, null, 2));
@@ -1140,12 +1092,12 @@ Item {
         const notes = (root.noteCards || []).filter(n => (n.workspaceId || root.defaultWorkspaceId) === workspaceId);
         notes.forEach(note => {
             root.deletedNoteIds[String(note.id)] = true;
-            Quickshell.execDetached(["rm", "-f", root.noteCardsDir + "/" + getNoteFilename(note)]);
         });
         if (notes.length > 0) {
             root.noteCards = (root.noteCards || []).filter(n => !notes.some(x => x.id === n.id));
             root.noteCardsRevision++;
             root.noteCardsLoadToken++;
+            root.saveNotesFile();
         }
         const map = Object.assign({}, root.kanbanWorkspaceMap || {});
         delete map[workspaceId];
@@ -1207,7 +1159,7 @@ Item {
         const map = Object.assign({}, root.kanbanWorkspaceMap || {});
         map[ws] = root.kanbanColumns || [];
         root.kanbanWorkspaceMap = map;
-        root.writeTextFile(root.boardConfigDir + "/kanban.json", JSON.stringify({
+        kanbanFile.setText(JSON.stringify({
             workspaces: map
         }, null, 2));
     }
@@ -1471,36 +1423,11 @@ Item {
     // AUTO-PASTE
     // ══════════════════════════════════════════════════════════════════════════
 
-    Process {
-        id: wtypeCheckProc
-        command: ["which", "wtype"]
-        running: true
-        stdout: StdioCollector {}
-        stderr: StdioCollector {}
-        onExited: exitCode => {
-            root.wtypeAvailable = (exitCode === 0);
-        }
-    }
-
     Timer {
         id: autoPasteTimer
         interval: pluginApi?.pluginSettings?.autoPasteDelay ?? 300
         repeat: false
-        onTriggered: {
-            if (root.wtypeAvailable)
-                autoPasteProc.running = true;
-            else
-                Logger.w("DMS Board", "Auto-paste failed: wtype not found. Install with: sudo pacman -S wtype");
-        }
-    }
-
-    Process {
-        id: autoPasteProc
-        command: ["wtype", "-M", "ctrl", "-M", "shift", "v"]
-        onExited: exitCode => {
-            if (exitCode !== 0)
-                Logger.w("DMS Board", "wtype auto-paste exited with code: " + exitCode);
-        }
+        onTriggered: ClipboardService.sendPasteKeystroke()
     }
 
     function triggerAutoPaste() {
@@ -1567,14 +1494,11 @@ Item {
 
     Component.onCompleted: {
         Quickshell.execDetached(["mkdir", "-p", root.boardConfigDir]);
-        Quickshell.execDetached(["mkdir", "-p", root.noteCardsDir]);
-
-        loadNoteCards();
         list();
     }
 
     Component.onDestruction: {
-        const procs = [listProc, copyRawTextProc, copyRawImageProc, imageDecodeProc, fetchTextProc, copyDecodeProc, deleteItemProc, wipeProc, loadNoteCardsProc, wtypeCheckProc, autoPasteProc, textDecodeProc];
+        const procs = [listProc, copyRawTextProc, copyRawImageProc, imageDecodeProc, fetchTextProc, copyDecodeProc, deleteItemProc, wipeProc, textDecodeProc];
         procs.forEach(p => {
             if (p.running)
                 p.terminate();

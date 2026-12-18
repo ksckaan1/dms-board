@@ -130,7 +130,7 @@ Rectangle {
 
     color: isHover ? hoverColor : (selected ? selectedColor : accentColor)
 
-    radius: (typeof Style !== "undefined") ? Theme.cornerRadius : 16
+    radius: Theme.cornerRadius
     border.width: 0
     border.color: "transparent"
 
@@ -167,8 +167,8 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: headerHeight
             color: root.accentColor
-            topLeftRadius: (typeof Style !== "undefined") ? Theme.cornerRadius : 16
-            topRightRadius: (typeof Style !== "undefined") ? Theme.cornerRadius : 16
+            topLeftRadius: Theme.cornerRadius
+            topRightRadius: Theme.cornerRadius
             bottomLeftRadius: 0
             bottomRightRadius: 0
 
@@ -269,7 +269,7 @@ Rectangle {
                 Rectangle {
                     anchors.fill: parent
                     radius: height / 2
-                    color: Theme.withAlpha("#000000", 0.65)
+                    color: Theme.withAlpha(Theme.surfaceContainer, 0.65)
                     border.width: 1
                     border.color: Theme.withAlpha(Theme.outline, 0.6)
                 }
@@ -278,9 +278,9 @@ Rectangle {
                     id: colorCodeText
                     anchors.centerIn: parent
                     text: root.colorValue.toUpperCase()
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.fontSizeSmall
                     font.bold: true
-                    color: "#ffffff"
+                    color: Theme.surfaceText
                 }
             }
 
@@ -293,7 +293,7 @@ Rectangle {
                 text: root.displayText
                 wrapMode: Text.Wrap
                 color: root.accentFgColor
-                font.pixelSize: 11
+                font.pixelSize: Theme.fontSizeSmall
                 verticalAlignment: Text.AlignTop
                 elide: Text.ElideRight
             }

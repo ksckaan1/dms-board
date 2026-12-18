@@ -18,9 +18,10 @@ Licensed under the MIT License (see `LICENSE`).
 
 ## Requirements
 
-- [DMS](https://github.com/AvengeMedia/DankMaterialShell) >= 1.2.0
-- `cliphist`, `wl-clipboard` (`wl-copy`, `wl-paste`) for clipboard history
-- `wtype` (optional, for auto-paste)
+- [DMS](https://github.com/AvengeMedia/DankMaterialShell) >= 1.2.0 (clipboard history and auto-paste use DMS's built-in clipboard service by default)
+- `cliphist` and `wl-clipboard` (`wl-copy`, `wl-paste`) are only needed if you turn off the built-in DMS clipboard in the plugin settings
+
+Notes are stored as JSON under `~/.config/dms-board/data/notes.json` and exported `.txt` files go to `~/Documents` (both paths are configurable in settings).
 
 ## Installation
 

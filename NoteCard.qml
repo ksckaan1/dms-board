@@ -46,29 +46,29 @@ Rectangle {
     // Color schemes
     property var colorSchemes: ({
             "yellow": {
-                bg: "#FFF9C4",
-                fg: "#000000",
-                header: "#FDD835"
+                bg: Theme.primaryContainer,
+                fg: Theme.onPrimaryContainer,
+                header: Qt.darker(Theme.primaryContainer, 1.15)
             },
             "pink": {
-                bg: "#FCE4EC",
-                fg: "#000000",
-                header: "#F06292"
+                bg: Theme.tertiaryContainer,
+                fg: Theme.onTertiaryContainer,
+                header: Qt.darker(Theme.tertiaryContainer, 1.15)
             },
             "blue": {
-                bg: "#E3F2FD",
-                fg: "#000000",
-                header: "#42A5F5"
+                bg: Theme.secondaryContainer,
+                fg: Theme.onSecondaryContainer,
+                header: Qt.darker(Theme.secondaryContainer, 1.15)
             },
             "green": {
-                bg: "#E8F5E9",
-                fg: "#000000",
-                header: "#66BB6A"
+                bg: Theme.surfaceContainerHigh,
+                fg: Theme.surfaceText,
+                header: Theme.surfaceContainerHighest
             },
             "purple": {
-                bg: "#F3E5F5",
-                fg: "#000000",
-                header: "#AB47BC"
+                bg: Theme.surfaceContainer,
+                fg: Theme.surfaceText,
+                header: Theme.surfaceContainerHigh
             }
         })
 
@@ -153,7 +153,7 @@ Rectangle {
                         color: {
                             const noteColor = localColor;
                             const scheme = colorSchemes[noteColor];
-                            return scheme ? scheme.fg : "#000000";
+                            return scheme ? scheme.fg : Theme.surfaceText;
                         }
                     }
 
@@ -209,9 +209,9 @@ Rectangle {
                         color: {
                             const noteColor = localColor;
                             const scheme = colorSchemes[noteColor];
-                            return scheme ? scheme.fg : "#000000";
+                            return scheme ? scheme.fg : Theme.surfaceText;
                         }
-                        font.pixelSize: Math.round(14 * root.noteScale)
+                        font.pixelSize: Math.round(Theme.fontSizeMedium * root.noteScale)
                         font.bold: false
                         selectByMouse: true
                         clip: true
@@ -253,9 +253,9 @@ Rectangle {
                     iconColor: {
                         const noteColor = localColor;
                         const scheme = colorSchemes[noteColor];
-                        return scheme ? scheme.fg : "#000000";
+                        return scheme ? scheme.fg : Theme.surfaceText;
                     }
-                    backgroundColor: root.actionsMenuOpen ? Qt.rgba(0, 0, 0, 0.14) : "transparent"
+                    backgroundColor: root.actionsMenuOpen ? Theme.withAlpha(Theme.surfaceText, 0.14) : "transparent"
                     onClicked: root.actionsMenuOpen = !root.actionsMenuOpen
                 }
             }
@@ -322,9 +322,9 @@ Rectangle {
                     color: {
                         const noteColor = localColor;
                         const scheme = colorSchemes[noteColor];
-                        return scheme ? scheme.fg : "#000000";
+                        return scheme ? scheme.fg : Theme.surfaceText;
                     }
-                    font.pixelSize: Math.round(14 * root.noteScale)
+                    font.pixelSize: Math.round(Theme.fontSizeMedium * root.noteScale)
                     background: Rectangle {
                         color: "transparent"
                     }
@@ -343,7 +343,7 @@ Rectangle {
 
             Rectangle {
                 anchors.fill: parent
-                color: Qt.rgba(1, 1, 1, 0.12)
+                color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.35)
                 visible: root.privacyBlurActive
             }
 
@@ -356,13 +356,13 @@ Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: "visibility_off"
                     size: Math.round(20 * root.noteScale)
-                    color: Qt.rgba(0, 0, 0, 0.55)
+                    color: Theme.withAlpha(Theme.surfaceText, 0.65)
                 }
 
                 StyledText {
                     text: "Private"
-                    font.pixelSize: Math.round(12 * root.noteScale)
-                    color: Qt.rgba(0, 0, 0, 0.6)
+                    font.pixelSize: Math.round(Theme.fontSizeSmall * root.noteScale)
+                    color: Theme.withAlpha(Theme.surfaceText, 0.75)
                 }
             }
         }
@@ -381,7 +381,7 @@ Rectangle {
                 StyledText {
                     id: noteIdText
                     text: note && note.id ? ("ID: " + note.id) : ""
-                    font.pixelSize: Math.round(10 * root.noteScale)
+                    font.pixelSize: Math.round(Theme.fontSizeXSmall * root.noteScale)
                     color: Theme.surfaceVariantText
                     elide: Text.ElideRight
                 }
@@ -413,7 +413,7 @@ Rectangle {
         width: parent.width
         height: 38
         radius: Theme.cornerRadius
-        color: actionArea.containsMouse ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.12) : Theme.withAlpha(Theme.surfaceContainerHigh, Theme.popupTransparency)
+        color: actionArea.containsMouse ? Theme.withAlpha(Theme.primary, 0.12) : Theme.withAlpha(Theme.surfaceContainerHigh, Theme.popupTransparency)
 
         Row {
             anchors.fill: parent
@@ -456,7 +456,7 @@ Rectangle {
         radius: Theme.cornerRadius * 1.25
         color: Theme.withAlpha(Theme.surfaceContainerHigh, Theme.popupTransparency)
         border.width: 1
-        border.color: Qt.rgba(Theme.outline.r, Theme.outline.g, Theme.outline.b, 0.35)
+        border.color: Theme.withAlpha(Theme.outline, 0.35)
 
         Column {
             id: actionsMenuColumn
@@ -585,9 +585,9 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.rightMargin: Math.round(6 * root.noteScale)
         anchors.bottomMargin: Math.round(6 * root.noteScale)
-        color: Qt.rgba(0, 0, 0, 0.12)
+        color: Theme.withAlpha(Theme.surfaceText, 0.12)
         border.width: 1
-        border.color: Qt.rgba(0, 0, 0, 0.18)
+        border.color: Theme.withAlpha(Theme.surfaceText, 0.18)
         z: 10
 
         MouseArea {

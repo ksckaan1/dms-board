@@ -791,8 +791,8 @@ Item {
                                         leftMargin: -Theme.fontSizeSmall * 0.55
                                         topMargin: -Theme.fontSizeSmall * 0.25
                                     }
-                                    width: Math.max(badgeAll.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeAll.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
+                                    width: Math.max(badgeAll.implicitWidth + 2, Theme.fontSizeSmall * 2)
+                                    height: Math.max(badgeAll.implicitHeight + Theme.spacingXS, Theme.fontSizeSmall * 2)
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -893,8 +893,8 @@ Item {
                                         leftMargin: -Theme.fontSizeSmall * 0.55
                                         topMargin: -Theme.fontSizeSmall * 0.25
                                     }
-                                    width: Math.max(badgeText.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeText.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
+                                    width: Math.max(badgeText.implicitWidth + 2, Theme.fontSizeSmall * 2)
+                                    height: Math.max(badgeText.implicitHeight + Theme.spacingXS, Theme.fontSizeSmall * 2)
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -994,8 +994,8 @@ Item {
                                         leftMargin: -Theme.fontSizeSmall * 0.55
                                         topMargin: -Theme.fontSizeSmall * 0.25
                                     }
-                                    width: Math.max(badgeImage.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeImage.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
+                                    width: Math.max(badgeImage.implicitWidth + 2, Theme.fontSizeSmall * 2)
+                                    height: Math.max(badgeImage.implicitHeight + Theme.spacingXS, Theme.fontSizeSmall * 2)
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -1095,8 +1095,8 @@ Item {
                                         leftMargin: -Theme.fontSizeSmall * 0.55
                                         topMargin: -Theme.fontSizeSmall * 0.25
                                     }
-                                    width: Math.max(badgeColorFilter.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeColorFilter.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
+                                    width: Math.max(badgeColorFilter.implicitWidth + 2, Theme.fontSizeSmall * 2)
+                                    height: Math.max(badgeColorFilter.implicitHeight + Theme.spacingXS, Theme.fontSizeSmall * 2)
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -1196,8 +1196,8 @@ Item {
                                         leftMargin: -Theme.fontSizeSmall * 0.55
                                         topMargin: -Theme.fontSizeSmall * 0.25
                                     }
-                                    width: Math.max(badgeLink.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeLink.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
+                                    width: Math.max(badgeLink.implicitWidth + 2, Theme.fontSizeSmall * 2)
+                                    height: Math.max(badgeLink.implicitHeight + Theme.spacingXS, Theme.fontSizeSmall * 2)
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -1297,8 +1297,8 @@ Item {
                                         leftMargin: -Theme.fontSizeSmall * 0.55
                                         topMargin: -Theme.fontSizeSmall * 0.25
                                     }
-                                    width: Math.max(badgeCode.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeCode.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
+                                    width: Math.max(badgeCode.implicitWidth + 2, Theme.fontSizeSmall * 2)
+                                    height: Math.max(badgeCode.implicitHeight + Theme.spacingXS, Theme.fontSizeSmall * 2)
 
                                     Rectangle {
                                         anchors.fill: parent
@@ -1398,8 +1398,8 @@ Item {
                                         leftMargin: -Theme.fontSizeSmall * 0.55
                                         topMargin: -Theme.fontSizeSmall * 0.25
                                     }
-                                    width: Math.max(badgeFile.implicitWidth + 2, Theme.fontSizeTiny * 2)
-                                    height: Math.max(badgeFile.implicitHeight + Theme.spacingXS, Theme.fontSizeTiny * 2)
+                                    width: Math.max(badgeFile.implicitWidth + 2, Theme.fontSizeSmall * 2)
+                                    height: Math.max(badgeFile.implicitHeight + Theme.spacingXS, Theme.fontSizeSmall * 2)
 
                                     Rectangle {
                                         anchors.fill: parent
