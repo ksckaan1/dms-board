@@ -75,8 +75,8 @@ Item {
         const custom = pluginApi?.pluginSettings?.dataBasePath;
         return (custom && String(custom).trim().length > 0) ? custom : defaultConfigRoot;
     }
-    readonly property string clipboardPlusConfigDir: configRoot + "/data"
-    readonly property string noteCardsDir: clipboardPlusConfigDir + "/notecards"
+    readonly property string boardConfigDir: configRoot + "/data"
+    readonly property string noteCardsDir: boardConfigDir + "/notecards"
     readonly property string exportBasePath: {
         const custom = pluginApi?.pluginSettings?.exportPath;
         return (custom && String(custom).trim().length > 0) ? custom : (Quickshell.env("HOME") + "/Documents");
@@ -1044,7 +1044,7 @@ Item {
     // ── Workspaces ────────────────────────────────────────────────────────────
 
     function saveWorkspacesFile() {
-        root.writeTextFile(root.clipboardPlusConfigDir + "/workspaces.json", JSON.stringify({
+        root.writeTextFile(root.boardConfigDir + "/workspaces.json", JSON.stringify({
             workspaces: root.workspaces || [],
             currentWorkspaceId: root.currentWorkspaceId || root.defaultWorkspaceId
         }, null, 2));
@@ -1076,7 +1076,7 @@ Item {
 
     FileView {
         id: workspacesFile
-        path: clipboardPlusConfigDir + "/workspaces.json"
+        path: boardConfigDir + "/workspaces.json"
         watchChanges: false
         blockWrites: false
         atomicWrites: true
@@ -1210,7 +1210,7 @@ Item {
         const map = Object.assign({}, root.kanbanWorkspaceMap || {});
         map[ws] = root.kanbanColumns || [];
         root.kanbanWorkspaceMap = map;
-        root.writeTextFile(root.clipboardPlusConfigDir + "/kanban.json", JSON.stringify({
+        root.writeTextFile(root.boardConfigDir + "/kanban.json", JSON.stringify({
             workspaces: map
         }, null, 2));
     }
@@ -1228,7 +1228,7 @@ Item {
 
     FileView {
         id: kanbanFile
-        path: clipboardPlusConfigDir + "/kanban.json"
+        path: boardConfigDir + "/kanban.json"
         watchChanges: false
         blockWrites: false
         atomicWrites: true
@@ -1569,7 +1569,7 @@ Item {
     }
 
     Component.onCompleted: {
-        Quickshell.execDetached(["mkdir", "-p", root.clipboardPlusConfigDir]);
+        Quickshell.execDetached(["mkdir", "-p", root.boardConfigDir]);
         Quickshell.execDetached(["mkdir", "-p", root.noteCardsDir]);
 
         loadNoteCards();

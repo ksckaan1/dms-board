@@ -9,8 +9,8 @@ import qs.Modules.Plugins
 PluginComponent {
     id: root
 
-    layerNamespacePlugin: "clipboardPlus"
-    pluginId: "clipboardPlus"
+    layerNamespacePlugin: "dmsBoard"
+    pluginId: "dmsBoard"
 
     property bool notecardsEnabled: pluginData.notecardsEnabled !== undefined ? pluginData.notecardsEnabled : true
     property bool kanbanEnabled: pluginData.kanbanEnabled !== undefined ? pluginData.kanbanEnabled : true
@@ -96,12 +96,12 @@ PluginComponent {
     }
 
     QtObject {
-        id: clipboardPlusApi
+        id: boardApi
 
         property var pluginSettings: settingsProxy
         property var mainInstance: null
         property var manifest: ({
-                id: "clipboardPlus",
+                id: "dmsBoard",
                 name: "DMS Board"
             })
 
@@ -176,17 +176,17 @@ PluginComponent {
 
     Main {
         id: main
-        pluginApi: clipboardPlusApi
+        pluginApi: boardApi
     }
 
     Component.onCompleted: {
-        clipboardPlusApi.mainInstance = main;
+        boardApi.mainInstance = main;
         updateBarVisibility();
     }
     onShowBarWidgetChanged: updateBarVisibility()
 
     pillClickAction: (x, y, width, section, screen) => {
-        clipboardPlusApi.togglePanel(screen);
+        boardApi.togglePanel(screen);
     }
 
     pillRightClickAction: () => {
@@ -244,7 +244,7 @@ PluginComponent {
 
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: panelWindow.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            WlrLayershell.namespace: "dms-clipboardPlus-panel-" + (screen?.name || "unknown")
+            WlrLayershell.namespace: "dms-board-panel-" + (screen?.name || "unknown")
             WlrLayershell.exclusionMode: ExclusionMode.Ignore
 
             Component.onCompleted: {
@@ -297,7 +297,7 @@ PluginComponent {
             Panel {
                 id: panelContent
                 anchors.fill: parent
-                pluginApi: clipboardPlusApi
+                pluginApi: boardApi
                 screen: panelWindow.screen
                 panelOpen: panelWindow.open
             }

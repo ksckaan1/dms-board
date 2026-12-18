@@ -32,7 +32,7 @@ git clone https://github.com/ksckaan1/dms-board ~/.config/dms/plugins/dms-board
 
 Then enable **DMS Board** from DMS plugin settings and add its widget to your bar.
 
-> The internal plugin id remains `clipboardPlus` for DMS settings compatibility, while the IPC target is `board`.
+> The DMS plugin id is `dmsBoard`, while IPC calls use the `board` target.
 
 ## Usage / IPC
 
@@ -107,7 +107,7 @@ Notes and kanban records are filtered by the active workspace, so each workspace
 
 ```kdl
 layer-rule {
-    match namespace="^dms-clipboardPlus-panel"
+    match namespace="^dms-board-panel"
     background-effect {
         blur true
         xray false

@@ -58,7 +58,7 @@ Item {
                     model: [
                         {
                             label: "Toggle DMS Board",
-                            action: "toggle-clipboardPlus"
+                            action: "toggle-dmsBoard"
                         },
                         {
                             label: "Open Settings",
@@ -88,7 +88,7 @@ Item {
                             hoverEnabled: true
                             onClicked: {
                                 contextMenu.close();
-                                if (modelData.action === "toggle-clipboardPlus") {
+                                if (modelData.action === "toggle-dmsBoard") {
                                     pluginApi?.togglePanel && pluginApi.togglePanel(screen);
                                 } else if (modelData.action === "open-settings") {
                                     PopoutService.openSettingsWithTab("plugins");

@@ -8,7 +8,7 @@ import qs.Widgets
 
 PluginSettings {
     id: root
-    pluginId: "clipboardPlus"
+    pluginId: "dmsBoard"
     property int currentTab: 0
     function reloadNestedSettings(item) {
         if (!item)
