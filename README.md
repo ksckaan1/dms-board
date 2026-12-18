@@ -81,6 +81,16 @@ Mod+Shift+V hotkey-overlay-title="Add to note card" {
 }
 ```
 
+## Screenshots
+
+### Notes
+
+![DMS Board – Notes](screenshots/board-notes.png)
+
+### Kanban
+
+![DMS Board – Kanban](screenshots/board-kanban.png)
+
 ## Data storage
 
 All data is stored by default under `~/.config/dms-board/data/`:
