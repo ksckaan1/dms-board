@@ -532,7 +532,9 @@ Item {
                                 iconColor: Theme.surfaceText
                                 onClicked: {
                                     root.main?.addKanbanItem(columnItem.columnId);
-                                    Qt.callLater(() => itemFlick.positionViewAtEnd());
+                                    Qt.callLater(() => {
+                                        itemFlick.contentY = Math.max(0, itemFlick.contentHeight - itemFlick.height);
+                                    });
                                 }
                             }
 

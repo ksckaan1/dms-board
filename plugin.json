@@ -5,10 +5,13 @@
   "version": "2.0.0",
   "author": "ksckaan1",
   "icon": "view_kanban",
-  "type": "widget",
-  "component": "./DMSBoardWidget.qml",
+  "type": "composite",
+  "capabilities": ["daemon", "dankbar-widget"],
+  "components": {
+    "daemon": "./DMSBoardDaemon.qml",
+    "widget": "./DMSBoardWidget.qml"
+  },
   "settings": "./DMSBoardSettings.qml",
-  "capabilities": ["dankbar-widget"],
   "permissions": ["settings_read", "settings_write"],
-  "requires_dms": ">=1.2.0"
+  "requires_dms": ">=1.5.0"
 }

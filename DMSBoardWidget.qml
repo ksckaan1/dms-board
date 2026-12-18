@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import qs.Common
 import qs.Widgets
 import qs.Services
@@ -12,80 +11,7 @@ PluginComponent {
     layerNamespacePlugin: "dmsBoard"
     pluginId: "dmsBoard"
 
-    property bool notecardsEnabled: pluginData.notecardsEnabled !== undefined ? pluginData.notecardsEnabled : true
-    property bool kanbanEnabled: pluginData.kanbanEnabled !== undefined ? pluginData.kanbanEnabled : true
-    property bool showCloseButton: pluginData.showCloseButton !== undefined ? pluginData.showCloseButton : true
-    property bool fullscreenMode: pluginData.fullscreenMode !== undefined ? pluginData.fullscreenMode : true
-    property int panelWidth: pluginData.panelWidth !== undefined ? pluginData.panelWidth : 1450
-    property int panelHeight: pluginData.panelHeight !== undefined ? pluginData.panelHeight : 760
-    property int panelMarginLeft: pluginData.panelMarginLeft !== undefined ? pluginData.panelMarginLeft : (pluginData.panelMarginX !== undefined ? pluginData.panelMarginX : 0)
-    property int panelMarginRight: pluginData.panelMarginRight !== undefined ? pluginData.panelMarginRight : (pluginData.panelMarginX !== undefined ? pluginData.panelMarginX : 0)
-    property int panelMarginTop: pluginData.panelMarginTop !== undefined ? pluginData.panelMarginTop : (pluginData.panelMarginY !== undefined ? pluginData.panelMarginY : 0)
-    property int panelMarginBottom: pluginData.panelMarginBottom !== undefined ? pluginData.panelMarginBottom : (pluginData.panelMarginY !== undefined ? pluginData.panelMarginY : 0)
-    property int noteCardScale: pluginData.noteCardScale !== undefined ? pluginData.noteCardScale : 100
-    property bool hidePanelBackground: pluginData.hidePanelBackground !== undefined ? pluginData.hidePanelBackground : false
     property bool showBarWidget: pluginData.showBarWidget !== undefined ? pluginData.showBarWidget : true
-    property string dataBasePath: pluginData.dataBasePath !== undefined ? pluginData.dataBasePath : ""
-    property string exportPath: pluginData.exportPath !== undefined ? pluginData.exportPath : ""
-    property bool listenClipboardWhileOpen: pluginData.listenClipboardWhileOpen !== undefined ? pluginData.listenClipboardWhileOpen : false
-    property bool autoPasteOnClick: pluginData.autoPasteOnClick !== undefined ? pluginData.autoPasteOnClick : (pluginData.autoPaste !== undefined ? pluginData.autoPaste : false)
-    property bool autoPasteOnRightClick: pluginData.autoPasteOnRightClick !== undefined ? pluginData.autoPasteOnRightClick : false
-    property bool autoPasteOnEnterSelect: pluginData.autoPasteOnEnterSelect !== undefined ? pluginData.autoPasteOnEnterSelect : false
-    property bool resetSelectionAfterPasteClose: pluginData.resetSelectionAfterPasteClose !== undefined ? pluginData.resetSelectionAfterPasteClose : false
-    property int autoPasteDelay: pluginData.autoPasteDelay !== undefined ? pluginData.autoPasteDelay : 300
-    property int panelDimOpacity: pluginData.panelDimOpacity !== undefined ? pluginData.panelDimOpacity : 35
-    property bool closeOnOutsideClick: pluginData.closeOnOutsideClick !== undefined ? pluginData.closeOnOutsideClick : true
-    property int panelOpacityClipboard: pluginData.panelOpacityClipboard !== undefined ? pluginData.panelOpacityClipboard : 100
-    property int backgroundOpacity: pluginData.backgroundOpacity !== undefined ? pluginData.backgroundOpacity : panelDimOpacity
-    property bool enableAnimations: pluginData.enableAnimations !== undefined ? pluginData.enableAnimations : true
-    property bool enableTabNavigation: pluginData.enableTabNavigation !== undefined ? pluginData.enableTabNavigation : true
-    property bool enableFullTextDecode: pluginData.enableFullTextDecode !== undefined ? pluginData.enableFullTextDecode : false
-    property bool useDmsClipboard: pluginData.useDmsClipboard !== undefined ? pluginData.useDmsClipboard : (pluginData.useBuiltInDmsClipboard !== undefined ? pluginData.useBuiltInDmsClipboard : true)
-    property int maxDecodedTextLength: pluginData.maxDecodedTextLength !== undefined ? pluginData.maxDecodedTextLength : 250
-    property string tabOrder: pluginData.tabOrder !== undefined ? pluginData.tabOrder : ""
-    property string tabOrderEnabled: pluginData.tabOrderEnabled !== undefined ? pluginData.tabOrderEnabled : ""
-
-    function screenKey(screen) {
-        return screen?.name || "default";
-    }
-
-    function resolveScreen(screen) {
-        if (screen)
-            return screen;
-        const screens = Quickshell.screens || [];
-        const focusedName = BarWidgetService.getFocusedScreenName();
-        if (focusedName) {
-            const focused = screens.find(s => s && s.name === focusedName);
-            if (focused)
-                return focused;
-        }
-        return screens.length > 0 ? screens[0] : null;
-    }
-
-    function isPanelOpen(screen) {
-        const resolved = resolveScreen(screen);
-        const key = screenKey(resolved);
-        return panelByName[key] ? panelByName[key].visible : false;
-    }
-
-    function setPanelVisible(screen, visible) {
-        const resolved = resolveScreen(screen);
-        const key = screenKey(resolved);
-        if (visible) {
-            // Close other panels when opening on a new screen
-            for (const name in panelByName) {
-                if (name !== key && panelByName[name]) {
-                    panelByName[name].setOpen(false);
-                }
-            }
-        }
-        const panel = panelByName[key];
-        if (!visible) {
-            panel?.setOpen(false);
-            return;
-        }
-        panel?.setOpen(true);
-    }
 
     function updateBarVisibility() {
         if (root.showBarWidget) {
@@ -95,98 +21,14 @@ PluginComponent {
         }
     }
 
-    QtObject {
-        id: boardApi
-
-        property var pluginSettings: settingsProxy
-        property var mainInstance: null
-        property var manifest: ({
-                id: "dmsBoard",
-                name: "DMS Board"
-            })
-
-        function tr(key) {
-            return "";
-        }
-
-        function saveSettings() {
-        }
-
-        function withCurrentScreen(callback) {
-            const screens = Quickshell.screens || [];
-            const focusedName = BarWidgetService.getFocusedScreenName();
-            let screen = screens.length > 0 ? screens[0] : null;
-            if (focusedName) {
-                const focused = screens.find(s => s && s.name === focusedName);
-                if (focused)
-                    screen = focused;
-            }
-            if (callback && screen)
-                callback(screen);
-        }
-
-        function openPanel(screen) {
-            root.setPanelVisible(screen, true);
-        }
-
-        function closePanel(screen) {
-            root.setPanelVisible(screen, false);
-        }
-
-        function togglePanel(screen) {
-            root.setPanelVisible(screen, !root.isPanelOpen(screen));
-        }
-    }
-
-    QtObject {
-        id: settingsProxy
-        property bool notecardsEnabled: root.notecardsEnabled
-        property bool kanbanEnabled: root.kanbanEnabled
-        property bool showCloseButton: root.showCloseButton
-        property bool fullscreenMode: root.fullscreenMode
-        property int panelWidth: root.panelWidth
-        property int panelHeight: root.panelHeight
-        property int panelMarginLeft: root.panelMarginLeft
-        property int panelMarginRight: root.panelMarginRight
-        property int panelMarginTop: root.panelMarginTop
-        property int panelMarginBottom: root.panelMarginBottom
-        property int noteCardScale: root.noteCardScale
-        property bool hidePanelBackground: root.hidePanelBackground
-        property string dataBasePath: root.dataBasePath
-        property string exportPath: root.exportPath
-        property bool listenClipboardWhileOpen: root.listenClipboardWhileOpen
-        property bool autoPasteOnClick: root.autoPasteOnClick
-        property bool autoPasteOnRightClick: root.autoPasteOnRightClick
-        property bool autoPasteOnEnterSelect: root.autoPasteOnEnterSelect
-        property bool resetSelectionAfterPasteClose: root.resetSelectionAfterPasteClose
-        property int autoPasteDelay: root.autoPasteDelay
-        property int panelOpacityClipboard: root.panelOpacityClipboard
-        property int backgroundOpacity: root.backgroundOpacity
-        property bool enableAnimations: root.enableAnimations
-        property bool enableTabNavigation: root.enableTabNavigation
-        property bool closeOnOutsideClick: root.closeOnOutsideClick
-        property bool enableFullTextDecode: root.enableFullTextDecode
-        property bool useDmsClipboard: root.useDmsClipboard
-        property int maxDecodedTextLength: root.maxDecodedTextLength
-        property string tabOrder: root.tabOrder
-        property string tabOrderEnabled: root.tabOrderEnabled
-    }
-
-    property var panelByName: ({})
-
-    Main {
-        id: main
-        pluginApi: boardApi
-    }
-
-    Component.onCompleted: {
-        boardApi.mainInstance = main;
-        updateBarVisibility();
-    }
+    Component.onCompleted: updateBarVisibility()
     onShowBarWidgetChanged: updateBarVisibility()
 
     pillClickAction: (x, y, width, section, screen) => {
-        boardApi.togglePanel(screen);
+        PluginService.setGlobalVar(root.pluginId || "dmsBoard", "toggleRequest", {
+            at: Date.now(),
+            screen: screen?.name || ""
+        });
     }
 
     pillRightClickAction: () => {
@@ -219,87 +61,6 @@ PluginComponent {
                 name: "view_kanban"
                 size: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
                 color: Theme.widgetIconColor
-            }
-        }
-    }
-
-    Instantiator {
-        model: Quickshell.screens
-
-        delegate: PanelWindow {
-            id: panelWindow
-            required property var modelData
-
-            screen: modelData
-            visible: false
-            property bool open: false
-            color: "transparent"
-
-            anchors {
-                left: true
-                right: true
-                top: true
-                bottom: true
-            }
-
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: panelWindow.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            WlrLayershell.namespace: "dms-board-panel-" + (screen?.name || "unknown")
-            WlrLayershell.exclusionMode: ExclusionMode.Ignore
-
-            Component.onCompleted: {
-                const key = screen?.name || "default";
-                panelByName[key] = panelWindow;
-            }
-
-            onVisibleChanged: {
-                if (visible) {
-                    panelContent.forceActiveFocus();
-                }
-            }
-
-            Component.onDestruction: {
-                const key = screen?.name || "default";
-                if (panelByName[key] === panelWindow) {
-                    const copy = Object.assign({}, panelByName);
-                    delete copy[key];
-                    panelByName = copy;
-                }
-            }
-
-            function setOpen(state) {
-                if (state) {
-                    open = true;
-                    visible = true;
-                    if (closeTimer.running)
-                        closeTimer.stop();
-                } else {
-                    open = false;
-                    if (panelContent.animationsEnabled) {
-                        closeTimer.restart();
-                    } else {
-                        visible = false;
-                    }
-                }
-            }
-
-            Timer {
-                id: closeTimer
-                interval: 200
-                repeat: false
-                onTriggered: {
-                    if (!panelWindow.open) {
-                        panelWindow.visible = false;
-                    }
-                }
-            }
-
-            Panel {
-                id: panelContent
-                anchors.fill: parent
-                pluginApi: boardApi
-                screen: panelWindow.screen
-                panelOpen: panelWindow.open
             }
         }
     }
