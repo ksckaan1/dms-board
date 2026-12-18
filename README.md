@@ -62,7 +62,7 @@ Mod+Shift+V hotkey-overlay-title="Add to note card" {
 
 ## Data storage
 
-All data is stored by default under `~/.config/dms-clipboardPlus/data/`:
+All data is stored by default under `~/.config/dms-board/data/`:
 
 | File / folder | Contents |
 | --- | --- |

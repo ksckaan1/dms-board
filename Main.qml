@@ -70,7 +70,7 @@ Item {
     readonly property bool useBuiltInDmsClipboard: pluginApi?.pluginSettings?.useDmsClipboard ?? (pluginApi?.pluginSettings?.useBuiltInDmsClipboard ?? true)
 
     // ── Paths ──────────────────────────────────────────────────────────────────
-    readonly property string defaultConfigRoot: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/dms-clipboardPlus"
+    readonly property string defaultConfigRoot: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/dms-board"
     readonly property string configRoot: {
         const custom = pluginApi?.pluginSettings?.dataBasePath;
         return (custom && String(custom).trim().length > 0) ? custom : defaultConfigRoot;

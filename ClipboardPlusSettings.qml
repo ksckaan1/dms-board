@@ -332,12 +332,13 @@ PluginSettings {
 
     Item {
         width: parent.width
-        height: 45 + Theme.spacingM
+        height: settingsTabBar.implicitHeight + Theme.spacingM
 
         DankTabBar {
             id: settingsTabBar
-            width: Math.min(parent.width, 560)
-            height: 45
+            width: parent.width
+            tabHeight: 48
+            currentIndex: root.currentTab
             anchors.horizontalCenter: parent.horizontalCenter
             model: [
                 {
@@ -362,7 +363,6 @@ PluginSettings {
 
             onTabClicked: index => {
                 root.currentTab = index;
-                currentIndex = index;
             }
         }
     }
@@ -810,6 +810,13 @@ PluginSettings {
                 defaultValue: true
             }
 
+            ToggleSetting {
+                settingKey: "kanbanEnabled"
+                label: "Enable Kanban"
+                description: "Show the Kanban tab and board"
+                defaultValue: true
+            }
+
             SliderSetting {
                 settingKey: "noteCardScale"
                 label: "Note Card Scale"
@@ -1079,7 +1086,7 @@ PluginSettings {
                 DankTextField {
                     id: dataPathInput
                     width: parent.width
-                    placeholderText: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/dms-clipboardPlus"
+                    placeholderText: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/dms-board"
                     text: loadValue("dataBasePath", "")
                     onEditingFinished: root.saveValue("dataBasePath", text.trim())
                 }

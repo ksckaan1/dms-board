@@ -123,6 +123,12 @@ Item {
     property string filterType: ""
     property string searchText: ""
     property string activeTab: "notes"
+    property bool kanbanEnabled: pluginApi?.pluginSettings?.kanbanEnabled ?? true
+
+    onKanbanEnabledChanged: {
+        if (!kanbanEnabled && activeTab === "kanban")
+            activeTab = "notes";
+    }
     property bool enableTabNavigation: pluginApi?.pluginSettings?.enableTabNavigation ?? true
     property var categoryTabTarget: null
     property int categoryIndex: 0
@@ -1658,7 +1664,7 @@ Item {
         // KANBAN PANEL - Middle space (above clipboard)
         Item {
             id: kanbanPanel
-            visible: root.activeTab === "kanban"
+            visible: root.kanbanEnabled && root.activeTab === "kanban"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -1679,7 +1685,7 @@ Item {
         z: 50
         anchors.horizontalCenter: parent.horizontalCenter
         y: 16
-        width: 240
+        width: root.kanbanEnabled ? 240 : 120
         height: 40
         radius: Theme.cornerRadius
         color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.96)
@@ -1723,6 +1729,7 @@ Item {
             }
 
             Rectangle {
+                visible: root.kanbanEnabled
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Math.max(4, Theme.cornerRadius - 4)

@@ -13,6 +13,7 @@ PluginComponent {
     pluginId: "clipboardPlus"
 
     property bool notecardsEnabled: pluginData.notecardsEnabled !== undefined ? pluginData.notecardsEnabled : true
+    property bool kanbanEnabled: pluginData.kanbanEnabled !== undefined ? pluginData.kanbanEnabled : true
     property bool showCloseButton: pluginData.showCloseButton !== undefined ? pluginData.showCloseButton : true
     property bool fullscreenMode: pluginData.fullscreenMode !== undefined ? pluginData.fullscreenMode : true
     property int panelWidth: pluginData.panelWidth !== undefined ? pluginData.panelWidth : 1450
@@ -140,6 +141,7 @@ PluginComponent {
     QtObject {
         id: settingsProxy
         property bool notecardsEnabled: root.notecardsEnabled
+        property bool kanbanEnabled: root.kanbanEnabled
         property bool showCloseButton: root.showCloseButton
         property bool fullscreenMode: root.fullscreenMode
         property int panelWidth: root.panelWidth
