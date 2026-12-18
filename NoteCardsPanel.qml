@@ -174,5 +174,4 @@ Item {
             }
         }
     }
-    Component.onDestruction: {}
 }

@@ -258,20 +258,13 @@ Item {
         return ["cliphist", "list", "-preview-width", String(width)];
     }
 
-    function clipboardHeadCommand() {
-        if (root.useBuiltInDmsClipboard)
-            return ["dms", "cl", "history", "--json"];
-        return ["cliphist", "list", "-preview-width", "1"];
-    }
-
     function clipboardGetTextCommand(id) {
+        const safeId = String(id ?? "");
+        if (!/^\d+$/.test(safeId))
+            return ["false"];
         if (root.useBuiltInDmsClipboard)
-            return ["sh", "-c", `dms cl get ${id} | base64 -d`];
-        return ["cliphist", "decode", String(id)];
-    }
-
-    function clipboardGetJsonCommand(id) {
-        return ["dms", "cl", "get", String(id), "--json"];
+            return ["sh", "-c", `dms cl get ${safeId} | base64 -d`];
+        return ["cliphist", "decode", safeId];
     }
 
     function requestBuiltInClipboardEntry(id, onSuccess, onFailure) {

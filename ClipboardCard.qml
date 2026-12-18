@@ -340,5 +340,4 @@ Rectangle {
         }
     }
 
-    Component.onDestruction: {}
 }

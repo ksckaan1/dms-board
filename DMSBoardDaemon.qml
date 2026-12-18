@@ -97,13 +97,6 @@ PluginComponent {
                 name: "DMS Board"
             })
 
-        function tr(key) {
-            return "";
-        }
-
-        function saveSettings() {
-        }
-
         function withCurrentScreen(callback) {
             const screens = Quickshell.screens || [];
             const focusedName = BarWidgetService.getFocusedScreenName();

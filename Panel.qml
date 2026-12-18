@@ -96,10 +96,6 @@ Item {
         }
     }
 
-    // SmartPanel properties (required for panel behavior)
-    readonly property var geometryPlaceholder: mainContainer
-    readonly property bool allowAttach: true
-
     property bool isFullscreen: pluginApi?.pluginSettings?.fullscreenMode ?? false
     property real panelMarginLeft: Math.max(0, pluginApi?.pluginSettings?.panelMarginLeft ?? pluginApi?.pluginSettings?.panelMarginX ?? 0)
     property real panelMarginRight: Math.max(0, pluginApi?.pluginSettings?.panelMarginRight ?? pluginApi?.pluginSettings?.panelMarginX ?? 0)
