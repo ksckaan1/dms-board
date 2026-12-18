@@ -206,6 +206,29 @@ Item {
         }
     }
 
+    function jumpClipboardSelection(index) {
+        if (!listView || listView.count <= 0)
+            return;
+        selectedIndex = Math.max(0, Math.min(listView.count - 1, index));
+        listView.positionViewAtIndex(selectedIndex, ListView.Contain);
+    }
+
+    function activateClipboardSelection() {
+        if (!listView || listView.count <= 0 || selectedIndex < 0 || selectedIndex >= listView.count)
+            return;
+        const item = filteredItems[selectedIndex];
+        if (!item)
+            return;
+        pluginApi?.mainInstance?.copyToClipboard(item.id);
+        if (pluginApi) {
+            pluginApi.closePanel(screen);
+            scheduleResetSelectionAfterPasteClose();
+            const enterPaste = pluginApi?.pluginSettings?.autoPasteOnEnterSelect ?? false;
+            if (enterPaste && pluginApi.mainInstance)
+                pluginApi.mainInstance.triggerAutoPaste();
+        }
+    }
+
     function scheduleResetSelectionAfterPasteClose() {
         if (!(pluginApi?.pluginSettings?.resetSelectionAfterPasteClose ?? false))
             return;
@@ -467,7 +490,7 @@ Item {
         id: backdrop
         anchors.fill: parent
         z: -2
-        color: (pluginApi?.pluginSettings?.hidePanelBackground ?? false) ? "transparent" : Qt.rgba(0, 0, 0, root.dimOpacity)
+        color: (pluginApi?.pluginSettings?.hidePanelBackground ?? false) ? "transparent" : Theme.withAlpha(Theme.backdropColor, root.dimOpacity)
     }
 
     MouseArea {
@@ -637,8 +660,8 @@ Item {
                                     event.accepted = true;
                                 }
                             }
-                            Keys.onReturnPressed: root.onReturnPressed()
-                            Keys.onEnterPressed: root.onReturnPressed()
+                            Keys.onReturnPressed: root.activateClipboardSelection()
+                            Keys.onEnterPressed: root.activateClipboardSelection()
                             Keys.onTabPressed: event => {
                                 root.advanceTab();
                                 event.accepted = true;
@@ -652,10 +675,10 @@ Item {
                             }
                             Keys.onPressed: event => {
                                 if (event.key === Qt.Key_Home && event.modifiers & Qt.ControlModifier) {
-                                    root.onHomePressed();
+                                    root.jumpClipboardSelection(0);
                                     event.accepted = true;
                                 } else if (event.key === Qt.Key_End && event.modifiers & Qt.ControlModifier) {
-                                    root.onEndPressed();
+                                    root.jumpClipboardSelection((listView?.count || 0) - 1);
                                     event.accepted = true;
                                 } else if (event.key === Qt.Key_Delete) {
                                     if (listView.count > 0 && root.selectedIndex >= 0 && root.selectedIndex < listView.count) {

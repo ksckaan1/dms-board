@@ -428,14 +428,10 @@ Item {
 
     Connections {
         target: DMSService
-        enabled: root.useBuiltInDmsClipboard
+        enabled: root.panelVisible && (pluginApi?.pluginSettings?.listenClipboardWhileOpen ?? false)
 
         function onClipboardStateUpdate(data) {
-            const builtInItems = root.parseBuiltInHistoryEntries(data?.history || []);
-            root.items = builtInItems;
-            root.loading = false;
-            if (builtInItems.length > 0)
-                root.lastClipboardId = builtInItems[0].id;
+            root.list(root.previewWidth);
         }
     }
 
@@ -945,7 +941,7 @@ Item {
         root.updateNoteCard(noteId, {
             exportedFiles: [...(note.exportedFiles || []), fileName]
         });
-        ToastService.showInfo(("Note exported to ~/Documents/{f}").replace("{f}", fileName));
+        ToastService.showInfo("Note exported to " + filePath);
     }
 
     function bringNoteToFront(noteId) {

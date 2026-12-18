@@ -97,7 +97,7 @@ Rectangle {
     color: {
         const noteColor = localColor;
         const scheme = colorSchemes[noteColor];
-        return scheme ? scheme.bg : "#FFF9C4";
+        return scheme ? scheme.bg : Theme.primaryContainer;
     }
     border.color: Theme.surfaceVariantText
     border.width: 1
@@ -122,7 +122,7 @@ Rectangle {
             color: {
                 const noteColor = localColor;
                 const scheme = colorSchemes[noteColor];
-                return scheme ? scheme.header : "#FDD835";
+                return scheme ? scheme.header : Qt.darker(Theme.primaryContainer, 1.15);
             }
             topLeftRadius: Theme.cornerRadius
             topRightRadius: Theme.cornerRadius
@@ -277,7 +277,7 @@ Rectangle {
                     color: {
                         const noteColor = localColor;
                         const scheme = colorSchemes[noteColor];
-                        return scheme ? scheme.header : "#FDD835";
+                        return scheme ? scheme.header : Qt.darker(Theme.primaryContainer, 1.15);
                     }
                 }
                 GradientStop {
