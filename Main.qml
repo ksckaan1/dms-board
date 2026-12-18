@@ -91,11 +91,24 @@ Item {
     // ══════════════════════════════════════════════════════════════════════════
 
     // ══════════════════════════════════════════════════════════════════════════
-    // IPC HANDLER  (single handler, target: "clipboardPlus")
+    // IPC HANDLER  (single handler, target: "board")
     // ══════════════════════════════════════════════════════════════════════════
 
+    function resolveWorkspaceId(value) {
+        const key = String(value || "").trim();
+        if (!key)
+            return "";
+        const list = root.workspaces || [];
+        const byId = list.find(w => w.id === key);
+        if (byId)
+            return byId.id;
+        const lower = key.toLowerCase();
+        const byName = list.find(w => String(w.name || "").toLowerCase() === lower);
+        return byName ? byName.id : "";
+    }
+
     IpcHandler {
-        target: "clipboardPlus"
+        target: "board"
 
         function openPanel() {
             root.ipcOpenPanel();
@@ -122,6 +135,120 @@ Item {
 
         function addClipboardToNoteCard() {
             root.fetchTextThen("clipboard", t => root.showSelector("notecard", t));
+        }
+
+        // ── Workspaces ──────────────────────────────────────────────────────
+        function listWorkspaces(): string {
+            return JSON.stringify({
+                current: root.currentWorkspaceId,
+                workspaces: root.workspaces || []
+            });
+        }
+        function currentWorkspace(): string {
+            const ws = (root.workspaces || []).find(w => w.id === root.currentWorkspaceId) || {
+                id: root.currentWorkspaceId,
+                name: "Default"
+            };
+            return JSON.stringify(ws);
+        }
+        function selectWorkspace(workspace: string): string {
+            const id = root.resolveWorkspaceId(workspace);
+            if (!id)
+                return "ERROR: workspace not found";
+            root.selectWorkspace(id);
+            return id;
+        }
+        function addWorkspace(name: string): string {
+            return root.addWorkspace(name || "");
+        }
+        function renameWorkspace(workspace: string, name: string): string {
+            const id = root.resolveWorkspaceId(workspace);
+            if (!id)
+                return "ERROR: workspace not found";
+            root.renameWorkspace(id, name || "");
+            return id;
+        }
+        function deleteWorkspace(workspace: string): string {
+            const id = root.resolveWorkspaceId(workspace);
+            if (!id)
+                return "ERROR: workspace not found";
+            if ((root.workspaces || []).length <= 1)
+                return "ERROR: cannot delete last workspace";
+            root.deleteWorkspace(id);
+            return "OK";
+        }
+
+        // ── Kanban ──────────────────────────────────────────────────────────
+        function listKanban(): string {
+            return JSON.stringify({
+                workspace: root.currentWorkspaceId,
+                columns: root.kanbanColumns || []
+            });
+        }
+        function addKanbanColumn(title: string): string {
+            return root.addKanbanColumn(title || "");
+        }
+        function renameKanbanColumn(columnId: string, title: string): string {
+            if (!(root.kanbanColumns || []).some(c => c.id === columnId))
+                return "ERROR: column not found";
+            root.renameKanbanColumn(columnId, title || "");
+            return "OK";
+        }
+        function deleteKanbanColumn(columnId: string): string {
+            if (!(root.kanbanColumns || []).some(c => c.id === columnId))
+                return "ERROR: column not found";
+            root.deleteKanbanColumn(columnId);
+            return "OK";
+        }
+        function moveKanbanColumn(columnId: string, toIndex: int): string {
+            if (!(root.kanbanColumns || []).some(c => c.id === columnId))
+                return "ERROR: column not found";
+            root.moveKanbanColumn(columnId, toIndex);
+            return "OK";
+        }
+        function addKanbanItem(columnId: string, title: string, description: string): string {
+            if (!(root.kanbanColumns || []).some(c => c.id === columnId))
+                return "ERROR: column not found";
+            return root.addKanbanItem(columnId, title || "", description || "");
+        }
+        function updateKanbanItem(itemId: string, title: string, description: string): string {
+            if (!root.findKanbanItem(itemId))
+                return "ERROR: item not found";
+            root.updateKanbanItem(itemId, {
+                title: String(title ?? ""),
+                description: String(description ?? "")
+            });
+            return "OK";
+        }
+        function setKanbanItemTitle(itemId: string, title: string): string {
+            if (!root.findKanbanItem(itemId))
+                return "ERROR: item not found";
+            root.updateKanbanItem(itemId, {
+                title: String(title ?? "")
+            });
+            return "OK";
+        }
+        function setKanbanItemDescription(itemId: string, description: string): string {
+            if (!root.findKanbanItem(itemId))
+                return "ERROR: item not found";
+            root.updateKanbanItem(itemId, {
+                description: String(description ?? "")
+            });
+            return "OK";
+        }
+        function deleteKanbanItem(itemId: string): string {
+            if (!root.findKanbanItem(itemId))
+                return "ERROR: item not found";
+            root.deleteKanbanItem(itemId);
+            return "OK";
+        }
+        function moveKanbanItem(itemId: string, toColumnId: string, toIndex: int): string {
+            if (!root.findKanbanItem(itemId))
+                return "ERROR: item not found";
+            if (!(root.kanbanColumns || []).some(c => c.id === toColumnId))
+                return "ERROR: column not found";
+            root.moveKanbanItem(itemId, toColumnId, toIndex);
+            return "OK";
         }
     }
 
@@ -1167,7 +1294,7 @@ Item {
         root.scheduleSaveKanban();
     }
 
-    function addKanbanItem(columnId) {
+    function addKanbanItem(columnId, title, description) {
         const cols = root.kanbanColumns || [];
         const col = cols.find(c => c.id === columnId);
         if (!col)
@@ -1175,8 +1302,8 @@ Item {
         const id = "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
         const item = {
             id: id,
-            title: "",
-            description: ""
+            title: String(title || ""),
+            description: String(description || "")
         };
         root.kanbanColumns = cols.map(c => c.id === columnId ? Object.assign({}, c, {
             items: [...(c.items || []), item]

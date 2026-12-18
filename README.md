@@ -32,31 +32,52 @@ git clone https://github.com/ksckaan1/dms-board ~/.config/dms/plugins/dms-board
 
 Then enable **DMS Board** from DMS plugin settings and add its widget to your bar.
 
-> The internal plugin id and IPC target remain `clipboardPlus` for compatibility with existing ClipBoard+ configs and keybindings.
+> The internal plugin id remains `clipboardPlus` for DMS settings compatibility, while the IPC target is `board`.
 
 ## Usage / IPC
 
 ```bash
 # Open / close / toggle panel
-dms ipc call clipboardPlus openPanel
-dms ipc call clipboardPlus closePanel
-dms ipc call clipboardPlus togglePanel
+dms ipc call board openPanel
+dms ipc call board closePanel
+dms ipc call board togglePanel
 
 # Note cards
-dms ipc call clipboardPlus addNoteCard "Quick note"
-dms ipc call clipboardPlus listNoteCards
-dms ipc call clipboardPlus exportNoteCard "note_id"
-dms ipc call clipboardPlus addClipboardToNoteCard
+dms ipc call board addNoteCard "Quick note"
+dms ipc call board listNoteCards
+dms ipc call board exportNoteCard "note_id"
+dms ipc call board addClipboardToNoteCard
+
+# Workspaces
+dms ipc call board listWorkspaces
+dms ipc call board currentWorkspace
+dms ipc call board selectWorkspace "Default"
+dms ipc call board addWorkspace "Project"
+dms ipc call board renameWorkspace "Project" "New Name"
+dms ipc call board deleteWorkspace "New Name"
+
+# Kanban (current workspace)
+dms ipc call board listKanban
+dms ipc call board addKanbanColumn "To-Do"
+dms ipc call board renameKanbanColumn "<column-id>" "Doing"
+dms ipc call board deleteKanbanColumn "<column-id>"
+dms ipc call board moveKanbanColumn "<column-id>" 0
+dms ipc call board addKanbanItem "<column-id>" "Task title" "Task description"
+dms ipc call board updateKanbanItem "<item-id>" "New title" "New description"
+dms ipc call board setKanbanItemTitle "<item-id>" "New title"
+dms ipc call board setKanbanItemDescription "<item-id>" "New description"
+dms ipc call board deleteKanbanItem "<item-id>"
+dms ipc call board moveKanbanItem "<item-id>" "<column-id>" 0
 ```
 
 Example niri binds:
 
 ```kdl
 Mod+V hotkey-overlay-title="DMS Board" {
-    spawn-sh "dms ipc call clipboardPlus togglePanel"
+    spawn-sh "dms ipc call board togglePanel"
 }
 Mod+Shift+V hotkey-overlay-title="Add to note card" {
-    spawn-sh "dms ipc call clipboardPlus addClipboardToNoteCard"
+    spawn-sh "dms ipc call board addClipboardToNoteCard"
 }
 ```
 
