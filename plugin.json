@@ -1,0 +1,14 @@
+{
+  "id": "clipboardPlus",
+  "name": "DMS Board",
+  "description": "Workspace-based notes and kanban board with clipboard history, pinned items, ToDo and emoji picker.",
+  "version": "2.0.0",
+  "author": "ksckaan1",
+  "icon": "view_kanban",
+  "type": "widget",
+  "component": "./ClipboardPlusWidget.qml",
+  "settings": "./ClipboardPlusSettings.qml",
+  "capabilities": ["dankbar-widget"],
+  "permissions": ["settings_read", "settings_write"],
+  "requires_dms": ">=1.2.0"
+}
