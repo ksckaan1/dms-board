@@ -99,7 +99,7 @@ All data is stored by default under `~/.config/dms-board/data/`:
 | File / folder | Contents |
 | --- | --- |
 | `workspaces.json` | Workspace list and active workspace id |
-| `notecards/*.json` | One JSON file per note; each note has a `workspaceId` |
+| `notes.json` | All note cards; each note has a `workspaceId` |
 | `kanban.json` | Kanban columns and items keyed by workspace id |
 
 Notes and kanban records are filtered by the active workspace, so each workspace is isolated. Deleting a workspace also removes that workspace's note files and kanban data.
