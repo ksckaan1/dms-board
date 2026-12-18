@@ -44,9 +44,6 @@ Item {
     property string currentWorkspaceId: "ws_default"
     property int workspaceRevision: 0
     readonly property var workspaceNoteCards: {
-        const rev = root.noteCardsRevision + root.workspaceRevision;
-        if (rev < 0)
-            return [];
         const ws = root.currentWorkspaceId || root.defaultWorkspaceId;
         return (root.noteCards || []).filter(n => (n.workspaceId || root.defaultWorkspaceId) === ws);
     }
