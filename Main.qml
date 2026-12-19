@@ -58,12 +58,10 @@ Item {
     property string activeSelector: ""
 
     // ── Auto-paste ─────────────────────────────────────────────────────────────
-    property bool autoPasteAfterNextCopy: false
 
     // ── Limits ────────────────────────────────────────────────────────────────
     readonly property int maxNoteCards: 50
     readonly property int maxPreviewImageSize: 5 * 1024 * 1024
-    readonly property bool useBuiltInDmsClipboard: pluginApi?.pluginSettings?.useDmsClipboard ?? (pluginApi?.pluginSettings?.useBuiltInDmsClipboard ?? true)
 
     // ── Paths ──────────────────────────────────────────────────────────────────
     readonly property string defaultConfigRoot: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/dms-board"
@@ -252,19 +250,11 @@ Item {
     function ipcTogglePanel() {
         pluginApi?.withCurrentScreen(screen => pluginApi.togglePanel(screen));
     }
-    function clipboardHistoryCommand(width) {
-        if (root.useBuiltInDmsClipboard)
-            return ["dms", "cl", "history", "--json"];
-        return ["cliphist", "list", "-preview-width", String(width)];
-    }
-
     function clipboardGetTextCommand(id) {
         const safeId = String(id ?? "");
         if (!/^\d+$/.test(safeId))
             return ["false"];
-        if (root.useBuiltInDmsClipboard)
-            return ["sh", "-c", `dms cl get ${safeId} | base64 -d`];
-        return ["cliphist", "decode", safeId];
+        return ["sh", "-c", `dms cl get ${safeId} | base64 -d`];
     }
 
     function requestBuiltInClipboardEntry(id, onSuccess, onFailure) {
@@ -294,69 +284,6 @@ Item {
         });
     }
 
-    function parseHistoryItems(output) {
-        if (!root.useBuiltInDmsClipboard) {
-            const lines = String(output || "").split("\n").filter(l => l.length > 0);
-            return lines.map(l => {
-                let id = "", preview = "";
-                const m = l.match(/^(\d+)\s+(.+)$/);
-                if (m) {
-                    id = m[1];
-                    preview = m[2];
-                } else {
-                    const tab = l.indexOf("\t");
-                    id = tab > -1 ? l.slice(0, tab) : l;
-                    preview = tab > -1 ? l.slice(tab + 1) : "";
-                }
-                const lower = preview.toLowerCase();
-                const isImage = lower.startsWith("[image]") || lower.includes(" binary data ");
-                let mime = "text/plain";
-                if (isImage) {
-                    if (lower.includes(" png"))
-                        mime = "image/png";
-                    else if (lower.includes(" jpg") || lower.includes(" jpeg"))
-                        mime = "image/jpeg";
-                    else if (lower.includes(" webp"))
-                        mime = "image/webp";
-                    else if (lower.includes(" gif"))
-                        mime = "image/gif";
-                    else
-                        mime = "image/*";
-                }
-                if (!root.firstSeenById[id])
-                    root.firstSeenById[id] = Date.now();
-                return {
-                    id,
-                    preview,
-                    isImage,
-                    mime
-                };
-            });
-        }
-
-        let parsed = [];
-        try {
-            parsed = JSON.parse(String(output || "[]"));
-        } catch (_) {
-            return [];
-        }
-
-        return (Array.isArray(parsed) ? parsed : []).map(entry => {
-            const id = String(entry.id ?? "");
-            const preview = String(entry.preview ?? "");
-            const mime = String(entry.mimeType || "text/plain");
-            const isImage = Boolean(entry.isImage) || mime.startsWith("image/");
-            if (id && !root.firstSeenById[id])
-                root.firstSeenById[id] = Date.now();
-            return {
-                id,
-                preview,
-                isImage,
-                mime
-            };
-        }).filter(entry => entry.id.length > 0);
-    }
-
     function parseBuiltInHistoryEntries(entries) {
         return (Array.isArray(entries) ? entries : []).map(entry => {
             const id = String(entry.id ?? "");
@@ -382,39 +309,15 @@ Item {
         root.loading = true;
         const width = (maxPreviewWidth !== undefined && maxPreviewWidth !== null) ? maxPreviewWidth : root.previewWidth;
         root.previewWidth = width;
-        if (root.useBuiltInDmsClipboard) {
-            root.requestBuiltInClipboardHistory(function (entries) {
-                root.items = root.parseBuiltInHistoryEntries(entries);
-                root.loading = false;
-                if (root.items.length > 0)
-                    root.lastClipboardId = root.items[0].id;
-            }, function () {
-                root.items = [];
-                root.loading = false;
-            });
-            return;
-        }
-        if (listProc.running)
-            return;
-        listProc.command = root.clipboardHistoryCommand(width);
-        listProc.running = true;
-    }
-
-    Process {
-        id: listProc
-        stdout: StdioCollector {}
-        onExited: exitCode => {
-            if (exitCode !== 0) {
-                root.items = [];
-                root.loading = false;
-                return;
-            }
-            root.items = root.parseHistoryItems(stdout.text);
+        root.requestBuiltInClipboardHistory(function (entries) {
+            root.items = root.parseBuiltInHistoryEntries(entries);
             root.loading = false;
-            if (root.items.length > 0) {
+            if (root.items.length > 0)
                 root.lastClipboardId = root.items[0].id;
-            }
-        }
+        }, function () {
+            root.items = [];
+            root.loading = false;
+        });
     }
 
     property string lastClipboardId: ""
@@ -432,54 +335,24 @@ Item {
     // COPY TO CLIPBOARD
     // ══════════════════════════════════════════════════════════════════════════
 
-    // Copy a cliphist entry by id (decode → wl-copy pipe)
     function copyToClipboard(id) {
         if (!id || !/^\d+$/.test(String(id))) {
             ToastService.showError("Invalid clipboard item");
             return;
         }
-        if (root.useBuiltInDmsClipboard) {
-            root.requestBuiltInClipboardEntry(id, function (_) {
-                DMSService.sendRequest("clipboard.copyEntry", {
-                    id: Number(id)
-                }, function (response) {
-                    if (response?.error) {
-                        ToastService.showError("Failed to copy");
-                        root.autoPasteAfterNextCopy = false;
-                        return;
-                    }
-                    if (root.autoPasteAfterNextCopy) {
-                        root.autoPasteAfterNextCopy = false;
-                        root.triggerAutoPaste();
-                    }
-                    ToastService.showInfo("Copied to clipboard");
-                });
-            }, function () {
-                ToastService.showError("Failed to copy");
-                root.autoPasteAfterNextCopy = false;
+        root.requestBuiltInClipboardEntry(id, function (_) {
+            DMSService.sendRequest("clipboard.copyEntry", {
+                id: Number(id)
+            }, function (response) {
+                if (response?.error) {
+                    ToastService.showError("Failed to copy");
+                    return;
+                }
+                ToastService.showInfo("Copied to clipboard");
             });
-            return;
-        } else {
-            copyDecodeProc.command = ["sh", "-c", `cliphist decode ${id} | wl-copy`];
-        }
-        copyDecodeProc.running = true;
-    }
-
-    Process {
-        id: copyDecodeProc
-        stdout: StdioCollector {}
-        onExited: exitCode => {
-            if (exitCode !== 0) {
-                ToastService.showError("Failed to copy");
-                root.autoPasteAfterNextCopy = false;
-                return;
-            }
-            if (root.autoPasteAfterNextCopy) {
-                root.autoPasteAfterNextCopy = false;
-                root.triggerAutoPaste();
-            }
-            ToastService.showInfo("Copied to clipboard");
-        }
+        }, function () {
+            ToastService.showError("Failed to copy");
+        });
     }
 
     // Copy raw text or binary
@@ -487,7 +360,7 @@ Item {
         if (text == null)
             return;
         copyRawTextProc.notify = !silent;
-        copyRawTextProc.command = root.useBuiltInDmsClipboard ? ["dms", "cl", "copy"] : ["wl-copy", "--"];
+        copyRawTextProc.command = ["dms", "cl", "copy"];
         copyRawTextProc.running = true;
         copyRawTextProc.write(String(text));
         copyRawTextProc.stdinEnabled = false;
@@ -499,7 +372,7 @@ Item {
         for (let i = 0; i < binaryStr.length; i++)
             bytes[i] = binaryStr.charCodeAt(i);
         copyRawImageProc.notify = !silent;
-        copyRawImageProc.command = root.useBuiltInDmsClipboard ? ["dms", "cl", "copy", "-t", mimeType] : ["wl-copy"];
+        copyRawImageProc.command = ["dms", "cl", "copy", "-t", mimeType];
         copyRawImageProc.running = true;
         copyRawImageProc.write(bytes);
         copyRawImageProc.stdinEnabled = false;
@@ -511,12 +384,6 @@ Item {
         stdinEnabled: true
         onExited: exitCode => {
             stdinEnabled = true;
-            if (exitCode === 0 && root.autoPasteAfterNextCopy) {
-                root.autoPasteAfterNextCopy = false;
-                root.triggerAutoPaste();
-            } else if (exitCode !== 0) {
-                root.autoPasteAfterNextCopy = false;
-            }
             if (!notify)
                 return;
             exitCode === 0 ? ToastService.showInfo("Copied to clipboard") : ToastService.showError("Failed to copy text");
@@ -529,12 +396,6 @@ Item {
         stdinEnabled: true
         onExited: exitCode => {
             stdinEnabled = true;
-            if (exitCode === 0 && root.autoPasteAfterNextCopy) {
-                root.autoPasteAfterNextCopy = false;
-                root.triggerAutoPaste();
-            } else if (exitCode !== 0) {
-                root.autoPasteAfterNextCopy = false;
-            }
             if (!notify)
                 return;
             exitCode === 0 ? ToastService.showInfo("Copied to clipboard") : ToastService.showError("Failed to copy image");
@@ -554,54 +415,26 @@ Item {
             ToastService.showError("Invalid clipboard item");
             return;
         }
-        if (root.useBuiltInDmsClipboard) {
-            DMSService.sendRequest("clipboard.deleteEntry", {
-                id: Number(id)
-            }, function (response) {
-                if (response?.error) {
-                    ToastService.showError("Failed to delete item");
-                    return;
-                }
-                root.list();
-            });
-            return;
-        }
-        deleteItemProc.command = ["sh", "-c", `cliphist list | grep "^${id}	" | cliphist delete`];
-        deleteItemProc.running = true;
-    }
-
-    Process {
-        id: deleteItemProc
-        stdout: StdioCollector {}
-        onExited: _ => root.list()
+        DMSService.sendRequest("clipboard.deleteEntry", {
+            id: Number(id)
+        }, function (response) {
+            if (response?.error) {
+                ToastService.showError("Failed to delete item");
+                return;
+            }
+            root.list();
+        });
     }
 
     function wipeAll() {
-        if (root.useBuiltInDmsClipboard) {
-            DMSService.sendRequest("clipboard.clearHistory", null, function (response) {
-                if (response?.error) {
-                    ToastService.showError("Failed to clear history");
-                    return;
-                }
-                root.clearCaches();
-                root.list();
-            });
-            return;
-        }
-        wipeProc.command = root.wipeCommand();
-        wipeProc.running = true;
-    }
-
-    Process {
-        id: wipeProc
-        onExited: _ => {
+        DMSService.sendRequest("clipboard.clearHistory", null, function (response) {
+            if (response?.error) {
+                ToastService.showError("Failed to clear history");
+                return;
+            }
             root.clearCaches();
             root.list();
-        }
-    }
-
-    function wipeCommand() {
-        return root.useBuiltInDmsClipboard ? ["dms", "cl", "clear"] : ["cliphist", "wipe"];
+        });
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -678,72 +511,32 @@ Item {
     // IMAGE CACHE
     // ══════════════════════════════════════════════════════════════════════════
 
-    function getImageData(cliphistId) {
-        return root.imageCache[cliphistId] || "";
+    function getImageData(entryId) {
+        return root.imageCache[entryId] || "";
     }
 
-    function decodeToDataUrl(cliphistId, mimeType, callback) {
-        if (!cliphistId || !/^\d+$/.test(String(cliphistId)))
+    function decodeToDataUrl(entryId, mimeType, callback) {
+        if (!entryId || !/^\d+$/.test(String(entryId)))
             return;
-        if (root.imageCache[cliphistId]) {
-            callback?.(root.imageCache[cliphistId]);
-            return;
-        }
-        if (root.useBuiltInDmsClipboard) {
-            root.requestBuiltInClipboardEntry(cliphistId, function (entry) {
-                const base64 = String(entry.data || "").trim();
-                const resolvedMimeType = String(entry.mimeType || mimeType || "image/png");
-                if (!base64)
-                    return;
-                if ((base64.length * 3) / 4 > maxPreviewImageSize)
-                    return;
-                const dataUrl = "data:" + resolvedMimeType + ";base64," + base64;
-                root.addToImageCache(cliphistId, dataUrl);
-                callback?.(dataUrl);
-            });
+        if (root.imageCache[entryId]) {
+            callback?.(root.imageCache[entryId]);
             return;
         }
-        imageDecodeProc.cliphistId = cliphistId;
-        imageDecodeProc.mimeType = mimeType || "image/png";
-        imageDecodeProc.callback = callback;
-        imageDecodeProc.command = ["sh", "-c", `cliphist decode ${cliphistId} | base64 -w 0`];
-        imageDecodeProc.running = true;
-    }
-
-    Process {
-        id: imageDecodeProc
-        property string cliphistId: ""
-        property string mimeType: "image/png"
-        property var callback: null
-        stdout: StdioCollector {}
-        onExited: exitCode => {
-            if (exitCode !== 0)
-                return;
-            let base64 = "";
-            let mimeType = imageDecodeProc.mimeType;
-            if (root.useBuiltInDmsClipboard) {
-                try {
-                    const entry = JSON.parse(String(stdout.text || "{}"));
-                    base64 = String(entry.data || "").trim();
-                    mimeType = String(entry.mimeType || mimeType);
-                } catch (_) {
-                    return;
-                }
-            } else {
-                base64 = String(stdout.text).trim();
-            }
+        root.requestBuiltInClipboardEntry(entryId, function (entry) {
+            const base64 = String(entry.data || "").trim();
+            const resolvedMimeType = String(entry.mimeType || mimeType || "image/png");
             if (!base64)
                 return;
             if ((base64.length * 3) / 4 > maxPreviewImageSize)
                 return;
-            const dataUrl = "data:" + mimeType + ";base64," + base64;
-            root.addToImageCache(cliphistId, dataUrl);
+            const dataUrl = "data:" + resolvedMimeType + ";base64," + base64;
+            root.addToImageCache(entryId, dataUrl);
             callback?.(dataUrl);
-        }
+        });
     }
 
-    function addToImageCache(cliphistId, dataUrl) {
-        const existingIndex = root.imageCacheOrder.indexOf(cliphistId);
+    function addToImageCache(entryId, dataUrl) {
+        const existingIndex = root.imageCacheOrder.indexOf(entryId);
         if (existingIndex !== -1)
             root.imageCacheOrder = root.imageCacheOrder.filter((_, i) => i !== existingIndex);
         while (root.imageCacheOrder.length >= maxImageCacheSize) {
@@ -754,9 +547,9 @@ Item {
             root.imageCache = c;
         }
         root.imageCache = Object.assign({}, root.imageCache, {
-            [cliphistId]: dataUrl
+            [entryId]: dataUrl
         });
-        root.imageCacheOrder = [...root.imageCacheOrder, cliphistId];
+        root.imageCacheOrder = [...root.imageCacheOrder, entryId];
         root.imageCacheRevision++;
     }
 
@@ -1320,7 +1113,7 @@ Item {
 
     function fetchTextThen(source, callback) {
         _fetchCallbacks.push(callback);
-        fetchTextProc.command = root.useBuiltInDmsClipboard ? ["dms", "cl", "paste"] : ["wl-paste", "-n"];
+        fetchTextProc.command = ["dms", "cl", "paste"];
         fetchTextProc.running = true;
     }
 
@@ -1423,10 +1216,6 @@ Item {
         autoPasteTimer.restart();
     }
 
-    function queueAutoPasteAfterCopy() {
-        root.autoPasteAfterNextCopy = true;
-    }
-
     // ══════════════════════════════════════════════════════════════════════════
     // TYPE DETECTION
     // ══════════════════════════════════════════════════════════════════════════
@@ -1487,7 +1276,7 @@ Item {
     }
 
     Component.onDestruction: {
-        const procs = [listProc, copyRawTextProc, copyRawImageProc, imageDecodeProc, fetchTextProc, copyDecodeProc, deleteItemProc, wipeProc, textDecodeProc];
+        const procs = [copyRawTextProc, copyRawImageProc, fetchTextProc, textDecodeProc];
         procs.forEach(p => {
             if (p.running)
                 p.terminate();

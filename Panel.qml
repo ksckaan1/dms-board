@@ -38,14 +38,17 @@ Item {
         }
     }
 
-    onPanelOpenChanged: {
-        if (panelOpen) {
+    property bool _panelStateActive: false
+
+    function applyPanelState(open) {
+        if (open === _panelStateActive)
+            return;
+        _panelStateActive = open;
+        if (open) {
             Qt.callLater(() => focusClipboardList());
             pluginApi?.mainInstance?.refreshOnPanelOpen();
             if (pluginApi?.mainInstance) {
                 pluginApi.mainInstance.loadNoteCards();
-            }
-            if (pluginApi?.mainInstance) {
                 pluginApi.mainInstance.panelVisible = true;
             }
         } else {
@@ -57,6 +60,9 @@ Item {
             }
         }
     }
+
+    onPanelOpenChanged: applyPanelState(panelOpen)
+    onVisibleChanged: applyPanelState(visible)
 
     opacity: animationsEnabled ? openProgress : 1
     scale: animationsEnabled ? (0.98 + 0.02 * openProgress) : 1
@@ -72,29 +78,6 @@ Item {
     property var currentScreen: screen
 
     property var confirmDialog: clearConfirmDialog
-
-    // Refresh clipboard list and load notecards when panel becomes visible
-    // Save notecards when panel is closed
-    onVisibleChanged: {
-        if (visible) {
-            Qt.callLater(() => focusClipboardList());
-            pluginApi?.mainInstance?.refreshOnPanelOpen();
-            if (pluginApi?.mainInstance) {
-                pluginApi.mainInstance.loadNoteCards();
-            }
-            if (pluginApi?.mainInstance) {
-                pluginApi.mainInstance.panelVisible = true;
-            }
-        } else {
-            // Sync all local changes from notecards before saving
-            if (noteCardsPanel && noteCardsPanel.children[0] && noteCardsPanel.children[0].syncAllChanges) {
-                noteCardsPanel.children[0].syncAllChanges();
-            }
-            if (pluginApi?.mainInstance) {
-                pluginApi.mainInstance.panelVisible = false;
-            }
-        }
-    }
 
     property bool isFullscreen: pluginApi?.pluginSettings?.fullscreenMode ?? false
     property real panelMarginLeft: Math.max(0, pluginApi?.pluginSettings?.panelMarginLeft ?? pluginApi?.pluginSettings?.panelMarginX ?? 0)

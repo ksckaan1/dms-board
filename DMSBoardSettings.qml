@@ -316,7 +316,7 @@ PluginSettings {
 
     StyledText {
         width: parent.width
-        text: "*In order to use IPC to call the plugin, this plugin needs to be added to the bar. You can hide the icon if you don't want to see it, but it needs to be there for the plugin to work.*"
+        text: "This plugin runs a background daemon for IPC and panel windows. The bar widget is optional and can be hidden in settings."
         font.pixelSize: Theme.fontSizeSmall * 0.9
         opacity: 0.6
         wrapMode: Text.Wrap
@@ -966,13 +966,6 @@ PluginSettings {
                 font.pixelSize: Theme.fontSizeMedium
                 font.weight: Font.Medium
                 color: Theme.surfaceText
-            }
-
-            ToggleSetting {
-                settingKey: "useDmsClipboard"
-                label: "Use Built-in DMS Clipboard"
-                description: "Use `DMSService` for getting clipboard history and clipboard copy/paste instead of cliphist and wl-clipboard."
-                defaultValue: true
             }
 
             ToggleSetting {
